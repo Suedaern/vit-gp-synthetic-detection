@@ -36,6 +36,7 @@ It exposes ``history_`` (per-generation statistics), ``complexity_`` and ``expre
 
 from __future__ import annotations
 
+import hashlib
 import time
 from typing import Any
 
@@ -51,6 +52,12 @@ APPROVED_FUNCTION_SET = ("add", "sub", "mul", "div", "abs", "neg")
 # |output| above which gplearn's log loss clips the sigmoid probability (eps = 1e-15).
 SATURATION_THRESHOLD = float(-np.log(1e-15))
 _AUDIT_SEED_SALT = 0x5EED_A0D1
+AUDIT_METHOD = (
+    "positions = sorted(numpy.random.default_rng([random_state, 0x5EEDA0D1])"
+    ".choice(n_train, size=audit_rows, replace=False)) within the training partition passed to fit"
+)
+#: Review threshold (diagnostic warning; never blocks, deletes or alters a result).
+AUDIT_REVIEW_NONFINITE_FRACTION = 0.05
 
 
 class NonFiniteFitnessError(VitgpError):
@@ -64,13 +71,19 @@ class NonFiniteFitnessError(VitgpError):
         self.generation = generation
         self.count = count
 
+    #: per-generation statistics recorded before the failure (diagnostic artifact)
+    history: list[dict[str, Any]] | None = None
+
+    def signature(self) -> dict[str, Any]:
+        """Fields that must repeat for a failure to count as reproducible."""
+        return {"where": self.where, "generation": self.generation, "count": self.count}
+
     def details(self) -> dict[str, Any]:
         return {
             "category": self.category,
-            "where": self.where,
-            "generation": self.generation,
-            "count": self.count,
+            **self.signature(),
             "message": str(self),
+            "history_before_failure": self.history or [],
         }
 
 
@@ -191,8 +204,13 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
             "generation_time_s": stats["generation_time"],
         }
 
-    def _audit_subsample(self, X: np.ndarray) -> np.ndarray | None:
-        """Fixed, seeded subsample of training rows for the population audit (or ``None``)."""
+    def _audit_positions(self, n_train: int) -> np.ndarray | None:
+        """Positions (within the training partition passed to ``fit``) audited, or ``None``.
+
+        Only rows of ``X`` given to ``fit`` can be selected, so validation or test rows are
+        excluded by construction. Deterministic in ``random_state``; independent generator, so
+        gplearn's own random stream is untouched.
+        """
         rows = int(self.audit_rows)
         if rows < 0:
             raise ValueError("audit_rows must be >= 0")
@@ -200,12 +218,10 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
             return None
         if self.random_state is None:
             raise ValueError("audit_rows > 0 requires an integer random_state")
-        n = X.shape[0]
-        if rows >= n:
-            return X
-        # Independent generator: gplearn's own random stream is untouched.
+        if rows >= n_train:
+            return np.arange(n_train)
         rng = np.random.default_rng([int(self.random_state), _AUDIT_SEED_SALT])
-        return np.ascontiguousarray(X[np.sort(rng.choice(n, size=rows, replace=False))])
+        return np.sort(rng.choice(n_train, size=rows, replace=False))
 
     @staticmethod
     def _audit_population(estimator: SymbolicClassifier, X_audit: np.ndarray) -> dict[str, Any]:
@@ -233,7 +249,21 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
 
     def fit(self, X, y) -> MonitoredSymbolicClassifier:
         X = np.ascontiguousarray(X, dtype=np.float64)  # avoid a dtype copy at every generation
-        X_audit = self._audit_subsample(X)
+        positions = self._audit_positions(X.shape[0])
+        X_audit = None if positions is None else np.ascontiguousarray(X[positions])
+        self.audit_info_ = (
+            None
+            if positions is None
+            else {
+                "rows": len(positions),
+                "n_train": int(X.shape[0]),
+                "seed": [int(self.random_state), _AUDIT_SEED_SALT],
+                "method": AUDIT_METHOD,
+                "positions_sha256": hashlib.sha256(
+                    np.ascontiguousarray(positions, dtype=np.int64).tobytes()
+                ).hexdigest(),
+            }
+        )
         estimator = self._make_estimator()
         history = []
         audit_time = 0.0
@@ -241,7 +271,11 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
         for generation in range(1, int(self.generations) + 1):
             estimator.set_params(generations=generation)
             estimator.fit(X, y)
-            record = self._check_generation(estimator, generation)
+            try:
+                record = self._check_generation(estimator, generation)
+            except NonFiniteFitnessError as exc:
+                exc.history = history  # diagnostic artifact for the failure record
+                raise
             if X_audit is not None:
                 t0 = time.perf_counter()
                 record.update(self._audit_population(estimator, X_audit))
@@ -251,21 +285,25 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
         self.audit_time_s_ = audit_time
         program = estimator._program
         if not (np.isfinite(program.raw_fitness_) and np.isfinite(program.fitness_)):
-            raise NonFiniteFitnessError(
+            exc = NonFiniteFitnessError(
                 "selected program has non-finite fitness",
                 where="selected_program",
                 generation=len(history),
                 count=1,
             )
+            exc.history = history
+            raise exc
         train_scores = program.execute(X)
         bad = int((~np.isfinite(train_scores)).sum())
         if bad:
-            raise NonFiniteFitnessError(
+            exc = NonFiniteFitnessError(
                 f"selected program gives {bad} non-finite training outputs",
                 where="training_predictions",
                 generation=len(history),
                 count=bad,
             )
+            exc.history = history
+            raise exc
         # Discard the validated final population (private attribute) so the fitted model holds
         # only the selected program; inference uses ``_program`` only, and per-generation
         # statistics are kept in ``history_``. Keeps serialized size and memory meaningful.
@@ -313,6 +351,33 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
         proba = self.predict_proba(X)
         return self.classes_.take(np.argmax(proba, axis=1), axis=0)
 
+    def audit_summary(self) -> dict[str, Any] | None:
+        """Audit diagnostics and review flags (warnings only; never a validity decision).
+
+        A clean audit shows only that no audited program was non-finite *on the audited rows*;
+        it is not proof that program outputs are finite on all rows.
+        """
+        check_is_fitted(self, "estimator_")
+        if self.audit_info_ is None:
+            return None
+        h = self.history_
+        later = h[1:]  # generation 1 is the random initial population
+        frac = [r["audit_nonfinite_programs"] / r["population"] for r in later]
+        sat = [r["audit_saturated_programs"] / r["population"] for r in h]
+        best_bad = [r["generation"] for r in h if r["audit_best_program_nonfinite"]]
+        flags = []
+        if frac and max(frac) > AUDIT_REVIEW_NONFINITE_FRACTION:
+            flags.append("audit_nonfinite_fraction_above_0.05")
+        if best_bad:
+            flags.append("audit_best_program_nonfinite")
+        return {
+            **self.audit_info_,
+            "max_nonfinite_fraction_after_gen1": max(frac) if frac else 0.0,
+            "max_saturated_fraction": max(sat) if sat else 0.0,
+            "generations_best_program_nonfinite": best_bad,
+            "review_flags": flags,
+        }
+
     def summary(self) -> dict[str, Any]:
         check_is_fitted(self, "estimator_")
         c = self.complexity_
@@ -328,5 +393,6 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
             "generations_completed": self.generations_completed_,
             "fit_time_s": self.fit_time_s_,
             "audit_time_s": self.audit_time_s_,
+            "audit": self.audit_summary(),
             "history": self.history_,
         }

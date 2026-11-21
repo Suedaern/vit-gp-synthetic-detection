@@ -172,7 +172,9 @@ def test_error_details_are_structured() -> None:
         "generation": 2,
         "count": 3,
         "message": "x",
+        "history_before_failure": [],
     }
+    assert err.signature() == {"where": "raw_fitness", "generation": 2, "count": 3}
 
 
 # ------------------------------------------------------ pipeline and nested CV
@@ -317,3 +319,48 @@ def test_audit_rows_reaches_the_gp_family(data) -> None:
     pipe = build_pipeline("gp", {"population_size": 20, "generations": 1, "audit_rows": 30}, seed=0)
     pipe.fit(*data)
     assert diagnostics(pipe)["history"][0]["audit_rows"] == 30
+
+
+def test_failure_carries_history_before_failure(data, monkeypatch) -> None:
+    inject(monkeypatch, generation=3, value=np.nan)
+    with pytest.raises(NonFiniteFitnessError) as info:
+        fitted(data, generations=5)
+    history = info.value.details()["history_before_failure"]
+    assert [r["generation"] for r in history] == [1, 2]
+
+
+def test_audit_sample_metadata_and_training_rows_only(data) -> None:
+    _X, y = data
+    model = fitted(data, audit_rows=50)
+    info = model.audit_summary()
+    assert info["rows"] == 50
+    assert info["n_train"] == len(y)
+    assert info["seed"][0] == COMMON["random_state"]
+    assert "default_rng" in info["method"]
+    positions = model._audit_positions(len(y))
+    assert positions.max() < len(y)
+    assert len(np.unique(positions)) == 50
+    assert np.array_equal(positions, model._audit_positions(len(y)))  # deterministic
+    assert info["review_flags"] == []
+    assert model.summary()["audit"] == info
+    assert fitted(data).audit_summary() is None
+
+
+def test_audit_review_flags_are_warnings_not_failures(data, monkeypatch) -> None:
+    original = gp_program._Program.execute
+
+    def tampered(self, X):
+        out = np.array(original(self, X), dtype=np.float64, copy=True)
+        if len(X) == 50:
+            out[0] = np.inf
+        return out
+
+    monkeypatch.setattr(gp_program._Program, "execute", tampered)
+    model = fitted(data, generations=3, audit_rows=50)  # completes: flags do not block
+    info = model.audit_summary()
+    assert info["max_nonfinite_fraction_after_gen1"] == 1.0
+    assert info["review_flags"] == [
+        "audit_nonfinite_fraction_above_0.05",
+        "audit_best_program_nonfinite",
+    ]
+    assert info["generations_best_program_nonfinite"] == [1, 2, 3]
