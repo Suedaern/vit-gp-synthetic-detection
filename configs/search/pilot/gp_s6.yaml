@@ -1,12 +1,13 @@
-# PILOT ONLY (S6 nested on real data). Approved function set and log-loss fitness are fixed in code.
+# PILOT ONLY (S6 nested); input_scale 0.1 is a diagnostic setting pending approval.
 family: gp
 strategy: grid
-seed_name: pilot_gp_s6
+seed_name: pilot_gp_s6v2
 fixed:
-  tournament_size: 20
+  population_size: 200
   init_depth: [2, 6]
   standardize: true
-  population_size: 100
-  generations: 5
+  tournament_size: 3
+  generations: 10
+  input_scale: 0.1
 space:
   parsimony_coefficient: [0.0, 0.001]

@@ -1,0 +1,13 @@
+# PILOT ONLY (S3c parsimony grid at input_scale 0.1); input_scale 0.1 is a diagnostic setting pending approval.
+family: gp
+strategy: grid
+seed_name: pilot_gp_s3c
+fixed:
+  population_size: 1000
+  init_depth: [2, 6]
+  standardize: true
+  tournament_size: 3
+  generations: 40
+  input_scale: 0.1
+space:
+  parsimony_coefficient: [0.0001, 0.0003, 0.003, 0.01]

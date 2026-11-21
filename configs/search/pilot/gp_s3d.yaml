@@ -1,0 +1,13 @@
+# PILOT ONLY (S3d input_scale sensitivity); input_scale 0.1 is a diagnostic setting pending approval.
+family: gp
+strategy: grid
+seed_name: pilot_gp_s3d
+fixed:
+  population_size: 1000
+  init_depth: [2, 6]
+  standardize: true
+  tournament_size: 3
+  generations: 40
+  parsimony_coefficient: 0.001
+space:
+  input_scale: [0.03, 0.3]
