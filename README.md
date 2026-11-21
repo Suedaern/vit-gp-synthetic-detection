@@ -15,14 +15,17 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**PHASE 1 (infrastructure) implemented, awaiting review.** No dataset has been downloaded, no
-model weights have been downloaded, no model has been trained and **no research results exist**.
+**PHASE 2 (data engineering) implemented, awaiting review.** The CIFAKE pipeline (acquisition,
+validation, indexing, training-only audit, cross-split integrity check, stratified folds) is
+built and tested on synthetic fixtures. **The official dataset has not been acquired yet**: no
+Kaggle credentials or archive were available. No model weights have been downloaded, no model has
+been trained and **no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Requirements, architecture, protocol, risks | Approved with decisions |
-| 1 | Repository, packaging, configuration, tests, CI | Implemented, awaiting review |
-| 2 | Dataset acquisition, validation, audit, folds | Not started (needs approval) |
+| 1 | Repository, packaging, configuration, tests, CI | Approved |
+| 2 | Dataset acquisition, validation, audit, folds | Implemented; real-data run pending dataset access |
 | 3 | Frozen ViT feature extraction and caching | Not started |
 | 4 | Baselines, cross-validation, metrics, test guard | Not started |
 | 5 | GP, parsimony experiments, complexity analysis | Not started |
@@ -31,7 +34,10 @@ model weights have been downloaded, no model has been trained and **no research 
 
 What exists now: typed configuration with deterministic hashing, name-based seed derivation,
 streaming hashing and atomic file writes, structured logging, an environment report, a
-filesystem run tracker with crash recovery, a CLI, and a verified gplearn compatibility gate.
+filesystem run tracker with crash recovery, a CLI, a verified gplearn compatibility gate, and
+the CIFAKE data-engineering pipeline (safe acquisition, validation, deterministic indexes with a
+guarded test index, training-only audit, count-only cross-split check, stratified 5-fold
+assignments).
 
 ## Setup (short version)
 
@@ -46,16 +52,22 @@ py -3.12 -m venv .venv
 
 ## CLI
 
-All commands are read-only: none downloads data or weights, and none trains models.
+Data is acquired only by the explicit `vitgp data acquire`. No command downloads model weights or
+trains models.
 
 | Command | Purpose |
 |---|---|
 | `vitgp --help` | Show commands and options |
 | `vitgp env [--json] [--output FILE]` | Report Python, OS, CPU, RAM, GPU/driver, PyTorch CUDA runtime (if installed), packages, Git state |
 | `vitgp config validate [--config FILE]` | Validate a configuration, check resource limits, print the configuration hash |
+| `vitgp data acquire --kaggle \| --archive PATH` | Explicitly acquire the official CIFAKE dataset (archive preserved and hashed) |
+| `vitgp data status` | Show acquisition and artifact state |
+| `vitgp data validate` / `index` / `audit` / `integrity` / `folds` | Pipeline steps (see [docs/dataset.md](docs/dataset.md)) |
+| `vitgp data verify [--deep]` | Re-verify the archive, the extraction and all artifact hashes |
 
 Exit codes: 0 OK, 1 internal error, 2 usage error, 3 configuration error, 4 other vitgp error
-(e.g. resource limits).
+(integrity, resources, artifacts, refused test access), 5 validation failed, 6 acquisition cannot
+proceed (e.g. missing credentials), 7 cross-split overlap detected (review required).
 
 ## Development
 
@@ -80,7 +92,8 @@ will be raised only after pilot measurements.
 
 ## Limitations (current)
 
-- Only infrastructure exists; dataset, feature extraction, models and analyses are future phases.
+- The data pipeline exists but has not processed the official dataset yet. Feature extraction,
+  models and analyses are future phases.
 - Dependencies were verified on Windows 10 only. Ubuntu is covered by the CI configuration, which
   has not been executed remotely.
 - gplearn exposes the fitted program only through private attributes. The dependency is pinned
@@ -98,6 +111,7 @@ will be raised only after pilot measurements.
 - [Risk analysis](docs/risk_analysis.md)
 - [Implementation roadmap](docs/implementation_roadmap.md)
 - [Compatibility report](docs/compatibility_report.md)
+- [Dataset engineering](docs/dataset.md)
 - [Setup](docs/setup.md)
 
 ## Methodological commitments

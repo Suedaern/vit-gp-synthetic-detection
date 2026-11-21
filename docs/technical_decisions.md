@@ -156,6 +156,27 @@ CLI uses stdlib `argparse` to avoid an extra dependency. No Hydra, MLflow, DVC, 
 - **Credentials:** never part of the configuration. Environment reports only include an allow-list
   of thread and device variables.
 
+## 11. PHASE 1 review decisions and PHASE 2 implementation choices
+
+Approved after PHASE 1: `parsimony_coefficient="auto"` excluded; documented gplearn behaviour
+preserved; no third-party code changes; non-finite GP fitness = critical risk with fail-closed
+detection before GP experiments; no custom fitness wrapper without design review; no remote
+repository/push/PR.
+
+| Choice | Decision | Alternative | Reason |
+|---|---|---|---|
+| Config | schema v2 adds required `dataset`, `audit`, `cv` sections; `label_map` fixed to {REAL: 0, FAKE: 1} by the schema | defaults in code | one versioned source of truth |
+| Image library | Pillow 13 (full decode, `LOAD_TRUNCATED_IMAGES=False`) | OpenCV | smaller, pure-wheel, sufficient |
+| Figures | matplotlib (Agg) | Pillow drawing | needed again in PHASE 7 |
+| Perceptual hash | own 64-bit DCT pHash (imagehash definition, tested against an independent re-implementation) | `imagehash` package | avoids a dependency; definition documented |
+| Near-duplicate search | exact multi-index Hamming search | brute force O(n²) / approximate LSH | exact and fast enough for 100k |
+| Index/fold format | CSV (stdlib), LF, sorted | Parquet | no pandas/pyarrow dependency; human-readable; ~25 MB |
+| Artifact integrity | staged directories + manifest with per-file SHA-256 | database | atomic, verifiable, offline |
+| Kaggle access | official `kaggle` CLI as an optional, user-installed tool invoked as a subprocess | HTTP API client | credentials handled only by the official tool |
+| Test isolation | restricted loader + purpose allow-list + append-only ledger + source-scan test | convention only | enforceable and auditable |
+
 ## Revision history
+
+- 2026-11-21 (PHASE 2): §11 added.
 
 - 2026-11-21: Approved decisions table added; gplearn/scikit-learn compatibility resolved (gplearn 0.4.3 + scikit-learn 1.9.1); locking, tracking, resource defaults and configuration semantics updated to the PHASE 1 implementation; checkpoint fixed.

@@ -20,6 +20,8 @@ maintained; any reduction is justified with pilot data and requires explicit app
 
 ## 1. Dataset protocol
 
+Implementation details, procedures and artifact layout: `docs/dataset.md` (PHASE 2).
+
 - **Dataset:** CIFAKE (Bird & Lotfi, 2023), official Kaggle release
   `https://www.kaggle.com/datasets/birdy654/cifake-real-and-ai-generated-synthetic-images`.
   REAL images derived from CIFAR-10; FAKE images generated with Stable Diffusion v1.4 (per the
@@ -131,13 +133,19 @@ Verified from the installed source and by automated tests; full evidence with li
   generation** (no hall of fame over generations; parsimony and validation data play no role).
 - **External evaluation:** CV ROC-AUC is computed by vitgp on the held-out fold. The four
   quantities above are reported separately and never used interchangeably.
-- **`parsimony_coefficient='auto'`:** for minimised metrics the implementation amplifies (≈ doubles)
+- **`parsimony_coefficient='auto'` — EXCLUDED from the main design (approved after PHASE 1):**
+  for minimised metrics the implementation amplifies (≈ doubles)
   the length–fitness covariance instead of removing it. It is therefore **not** part of the planned
   parsimony arms unless the research team explicitly approves it as a documented arm.
 - **No size limit** after initialisation (`init_depth` only constrains generation 0). Bloat is
   limited only by parsimony and hoist mutation and must be measured in pilots.
 - **Increasing the parsimony coefficient is not assumed to guarantee smaller final expressions**;
   this is an empirical question (RQ2).
+- **Non-finite fitness (approved policy):** NaN/Inf raw fitness is a critical research-integrity
+  risk. Explicit detection with fail-closed behaviour is required before any GP experiment: a run
+  with non-finite raw fitness in any generation or in the final program is marked invalid/failed
+  and never reported as a valid result. A custom fitness wrapper requires a separate design
+  review and approval.
 - **Protected operations:** only `div` (returns 1.0 when |denominator| ≤ 0.001). `mul/add/sub` can
   overflow to ±inf, and inf − inf gives NaN. A NaN fitness would be *selected* by gplearn's `argmin`.
   Pilots and main runs must record and flag non-finite raw fitness; any mitigation (e.g. a custom
@@ -267,5 +275,7 @@ Differences that cannot be equalised (GP is orders of magnitude more expensive p
 - Non-dominated sets are computed exactly; baselines are shown as horizontal reference lines (performance only), not as points on the complexity axis.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 2): `'auto'` exclusion and fail-closed non-finite fitness policy approved; pHash threshold 4 pre-registered in configuration; reference to `docs/dataset.md`.
 
 - 2026-11-21: PHASE 0 approval decisions incorporated (experiment categories, Kaggle acquisition, integrity-only cross-split check, training-only audit, approved checkpoint, ROC-AUC selection, linear SVM primary, fixed GP function set, verified gplearn semantics, `'auto'` parsimony excluded pending decision, no fixed total of GP runs, complexity interpretation rules).

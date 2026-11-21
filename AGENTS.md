@@ -10,8 +10,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASE 0 approved (conditionally). PHASE 1 delivered and awaiting review.
-  PHASE 2 not approved.
+- Current status: PHASES 0-1 approved. PHASE 2 (data engineering) implemented; real-dataset
+  execution pending dataset access; awaiting review. PHASE 3 not approved.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -48,6 +48,22 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
   confusion matrix.
 - SVM: linear SVM (full data) is primary; RBF feasibility and Nyström are optional PHASE 4 studies.
 - Dataset: official Kaggle CIFAKE (`birdy654/cifake-real-and-ai-generated-synthetic-images`).
+- `parsimony_coefficient="auto"` is excluded from the main design (observed covariance
+  amplification for log loss).
+- Non-finite GP fitness (NaN/Inf) is a critical research-integrity risk: detection with
+  fail-closed behaviour must exist before any GP experiment. No custom fitness wrapper without a
+  separate design review and approval.
+- No remote repository, push or pull request.
+
+### Data rules (PHASE 2)
+
+- Acquisition only via the explicit `vitgp data acquire`; never overwrite or re-download verified data.
+- The official test index is read only through `vitgp.data.restricted.load_test_index` with an
+  approved purpose; every access is ledgered (`artifacts/ledger/test_access.jsonl`). Adding a
+  purpose requires phase approval.
+- Audits use the training split only; cross-split checks report aggregate counts only.
+- Dataset artifacts are immutable (manifest-verified); delete deliberately to recompute.
+- Never remove duplicates or change the official split; propose sensitivity analyses separately.
 
 ## 4. What must not happen without approval
 

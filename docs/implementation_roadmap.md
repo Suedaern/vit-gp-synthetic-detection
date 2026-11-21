@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASE 0 approved with decisions (2026-11-21). PHASE 1 implemented and awaiting review.
-PHASE 2 not started. Each phase requires explicit approval before it starts.
+Status: PHASES 0-1 approved (2026-11-21). PHASE 2 implemented; real-dataset execution blocked
+on dataset access (no credentials/archive); awaiting review. Each phase requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -58,7 +58,12 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 
 ---
 
-## PHASE 2 — Dataset acquisition, validation, splits
+## PHASE 2 — Dataset acquisition, validation, splits  *(implemented; real data pending)*
+
+**Delivered:** `src/vitgp/data/` (layout, archive, acquire, discovery, images, validation, index,
+restricted, neardup, audit, integrity, folds, manifest, commands); `vitgp data acquire|status|validate|
+index|audit|integrity|folds|verify`; config schema v2; synthetic-fixture tests; `docs/dataset.md`.
+**Open:** acquisition of the official dataset and execution on real data (criteria 1-9).
 
 **Deliverables:** `data.acquire` (official Kaggle dataset `birdy654/cifake-real-and-ai-generated-synthetic-images` via Kaggle API, manual download fallback, dataset version + archive SHA-256 recorded, credentials never stored), `data.validate` (mechanical split-integrity checks), `data.index`, `data.audit` (training-only exploratory audit: exact/near-duplicates, dimensions, formats, compression characteristics, colour/intensity statistics, corrupt files), `data.integrity` (predefined count-only train↔test duplicate check), `data.folds`; CLI `vitgp data acquire|verify|index|audit|folds`; `docs/dataset.md` with the **observed** structure and statistics.
 
@@ -179,10 +184,14 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 
 ## Open questions
 
-1. Whether `parsimony_coefficient='auto'` should be included as an extra arm despite the observed behaviour for minimised metrics (`compatibility_report.md` §4.4). Default: excluded.
-2. Mitigation of the NaN-selection hazard (`compatibility_report.md` §4.10): monitoring only (default) or a custom fitness wrapper (method change).
-3. Whether to create a remote repository so that CI can actually run.
+0. (PHASE 2) Dataset access: Kaggle credentials or a manually downloaded archive are needed.
+
+1. DECIDED (excluded). Former question: whether `parsimony_coefficient='auto'` should be included as an extra arm despite the observed behaviour for minimised metrics (`compatibility_report.md` §4.4). Default: excluded.
+2. DECIDED (fail-closed detection before GP experiments; no wrapper without design review). Former question: mitigation of the NaN-selection hazard (`compatibility_report.md` §4.10): monitoring only (default) or a custom fitness wrapper (method change).
+3. DECIDED (no remote repository). Former question: whether to create a remote repository so that CI can actually run.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 2): PHASE 1 decisions recorded; PHASE 2 implemented, real-data execution pending.
 
 - 2026-11-21: Decisions recorded; PHASE 1 marked implemented; PHASES 2, 4, 5 updated to the approved methodology (Kaggle acquisition, audit split, linear SVM, experiment categories, NaN monitoring).

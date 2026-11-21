@@ -29,6 +29,11 @@ evrimsel/
 └── tests/{unit,integration,smoke}/
 ```
 
+PHASE 2 added `src/vitgp/data/` (layout, archive, acquire, discovery, images, validation, index,
+restricted, neardup, audit, integrity, folds, manifest, commands), `utils/parallel.py`,
+`ResourceMonitor` in `utils/resources.py`, external artifact references in run manifests, and the
+`vitgp data` CLI. Details: `docs/dataset.md`.
+
 Deviations from the proposal below, decided during PHASE 1:
 - `utils.io` → `utils/fileio.py`; `utils.logging` → `utils/log.py` (avoids shadowing the stdlib name).
 - `profiling.environment` → `utils/environment.py`. `profiling/` (timing, memory) is created when
@@ -309,6 +314,8 @@ Generated directories (`data/`, `artifacts/`) are created at runtime only; no em
 directories are committed, so nothing in the repository can be mistaken for a research artifact.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 2): data package and CLI as implemented (see `docs/dataset.md`).
 
 - 2026-11-21: Added §0 (PHASE 1 implementation and deviations from the proposed layout), implemented
   interfaces, run-directory semantics, the audit/integrity split of `data.duplicates`, and the linear

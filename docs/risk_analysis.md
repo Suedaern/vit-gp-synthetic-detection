@@ -38,8 +38,8 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 | R-G3b | vitgp depends on gplearn **private** API (`_program`, `_programs`, `raw_fitness_`, `fitness_`, `_Function`, `_fitness_map`) to extract programs and per-individual fitness. | M | M | Isolated in `vitgp/gp/inspect.py`; `gplearn==0.4.3` pinned exactly; covered by tests that fail on API change. |
 | R-G4 | Parallel GP (`n_jobs > 1`) not deterministic or memory-heavy (data copies per worker). | L / M | M | Determinism **verified** for n_jobs 1 vs 2 on Windows (source: seeds drawn before dispatch). Memory still to be measured in pilots (joblib memmapping, workers' RSS). `n_jobs=1` stays the reproducibility reference. |
 | R-G5 | Final program chosen from the last generation by raw training fitness (**confirmed**) → may overfit; a better earlier individual may be lost; parsimony does not influence the final choice directly. | M | M | Documented library behaviour; report train vs. validation gaps; no silent modification. |
-| R-G6 | **NaN selection hazard (observed):** overflow in unprotected `mul/add/sub` can yield inf / NaN; NaN log loss would be selected by gplearn's `np.argmin` in tournaments and final selection. | L | H | Record non-finite raw fitness per generation and for the final program in pilots and main runs; flag affected runs. Any mitigation (e.g. a custom fitness via the public `make_fitness`) is a method change that needs approval. |
-| R-G7 | **`parsimony_coefficient='auto'` misbehaves for minimised metrics (observed):** it roughly doubles the length–fitness covariance and can reward length. | H if used | M | Excluded from the planned parsimony arms unless explicitly approved as a documented arm. |
+| R-G6 | **NaN selection hazard (observed):** overflow in unprotected `mul/add/sub` can yield inf / NaN; NaN log loss would be selected by gplearn's `np.argmin` in tournaments and final selection. | L | H | **Approved (PHASE 1 review): critical research-integrity risk.** Explicit NaN/Inf detection with fail-closed behaviour (a run with non-finite raw fitness in any generation or in the final program is marked failed/invalid, never silently reported) must be implemented before GP experiments (PHASE 5). No custom fitness wrapper without a separate design review and approval. |
+| R-G7 | **`parsimony_coefficient='auto'` misbehaves for minimised metrics (observed):** it roughly doubles the length–fitness covariance and can reward length. | — | M | **Excluded from the main experimental design (approved).** |
 | R-G8 | Assuming that larger parsimony coefficients always yield smaller final expressions. | M | M | Treated as an empirical question (RQ2); final selection ignores the penalty, so the relation is not guaranteed. |
 
 ## 4. Memory limitations
@@ -70,6 +70,18 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 | R-B3 | Upsampling 32→224 for ViT creates a strong domain shift; features may reflect interpolation behaviour. | H | M | Documented; applied identically to both classes and all models. |
 | R-B4 | CIFAR-10 class distribution in REAL vs. SD prompts in FAKE may not match. | M | M | Report per-class label distribution only where metadata permits; limitation. |
 
+## 6b. Data-engineering risks (PHASE 2)
+
+| ID | Risk | L | I | Mitigation / status |
+|---|---|---|---|---|
+| R-D1 | **Dataset access blocked:** no Kaggle credentials or archive on the reference machine (observed 2026-11-21). | H (current) | H | Acquisition stops with instructions (exit 6); manual archive import supported. Real-data acceptance criteria remain open until acquisition. |
+| R-D2 | pHash candidate near-duplicates include false positives, especially for low-texture images (observed on synthetic data). | H | M | Reported as candidates only; visual review of training-only previews; pre-registered threshold not tuned. |
+| R-D3 | Class-specific compression/colour differences act as shortcuts (e.g. JPEG quality). | M | H | Training-only audit quantifies univariate separability (AUC); findings disclosed; no method change without approval. |
+| R-D4 | Cross-split exact/near overlap in CIFAKE (inherited from CIFAR-10). | M | M | Frozen count-only integrity procedure; overlap escalated (exit 7); split unchanged. |
+| R-D5 | Duplicate groups spanning CV folds inflate CV estimates. | M | M | Spanning groups reported in the fold manifest; group-aware sensitivity analysis only as a separate proposal. |
+| R-D6 | Filesystem effects (antivirus scanning, 120k small files) slow I/O on Windows. | M | L | Measured per step; bounded parallelism available (`n_jobs`). |
+| R-D7 | Pillow/libjpeg version changes alter decoded pixels (pixel hashes, pHash). | L | M | Versions pinned and recorded per run; file SHA-256 is version-independent. |
+
 ## 7. Interpretation limitations
 
 | ID | Risk | Mitigation |
@@ -84,10 +96,12 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 
 1. **gplearn compatibility (R-G3)** → resolved in PHASE 1 with a pinned, tested stack; residual private-API risk (R-G3b).
 2. **GP and SVM compute budgets (R-C2, R-C3, R-G1)** → linear SVM primary; GP feasibility pilots before freezing the main matrix.
-3. **GP selection hazards (R-G6, R-G7)** → NaN monitoring in PHASE 5; `'auto'` excluded pending decision.
+3. **GP selection hazards (R-G6, R-G7)** → fail-closed NaN/Inf detection before GP experiments; `'auto'` excluded (approved).
 4. **Test-set leakage (R-L1)** → guard + ledger implemented in PHASE 4, before any classifier is trained.
 5. **Shortcut / dataset validity (R-B1, R-L6)** → training-only audit and integrity-only cross-split check in PHASE 2, disclosed in reports.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 2): R-G6 fail-closed requirement and R-G7 exclusion approved; data risks R-D1..R-D7 added.
 
 - 2026-11-21: Updated after PHASE 0 approval and PHASE 1 findings (R-G3 mitigated; added R-L6b, R-G3b, R-G6, R-G7, R-G8; R-C2/R-C3 aligned with experiment categories and linear SVM decision).

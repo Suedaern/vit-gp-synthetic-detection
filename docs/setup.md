@@ -99,7 +99,7 @@ PyTorch and `transformers` are not installed in PHASE 1. In PHASE 3:
 The GTX 1650 (Turing, compute capability 7.5) has no Tensor Cores and no bf16/TF32 support;
 fp32 inference is planned.
 
-## 7. Credentials (PHASE 2) [unverified]
+## 7. Dataset acquisition and credentials (PHASE 2) [implemented; real download not yet executed]
 
 Kaggle API credentials (`kaggle.json` or the `KAGGLE_USERNAME`/`KAGGLE_KEY` environment variables)
 are needed only for automatic CIFAKE download in PHASE 2. They must stay in the user profile
@@ -113,6 +113,19 @@ and `.env*`. A manual download is supported as a fallback.
 `device: cpu`. `vitgp config validate` refuses configurations that exceed the logical core count or
 oversubscribe (`n_jobs × blas_threads > cores`), and warns when all cores would be used. Raise the
 limits only after measuring actual resource usage (PHASE 5/6 pilots).
+
+Commands (see `docs/dataset.md`):
+
+```bash
+vitgp data status
+vitgp data acquire --kaggle            # needs kaggle.json and: python -m pip install kaggle
+vitgp data acquire --archive PATH.zip  # manual browser download
+vitgp data validate && vitgp data index && vitgp data audit
+vitgp data integrity && vitgp data folds && vitgp data verify --deep
+```
+
+The `kaggle` package is not part of the pinned environment; it is installed by the user only when
+the API route is chosen. Its compatibility with the pinned stack has not been verified.
 
 ## 9. Troubleshooting
 

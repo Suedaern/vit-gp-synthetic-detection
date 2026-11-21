@@ -228,6 +228,19 @@ Tests: `test_09b_function_semantics`, `test_09c_protected_division` (boundary `|
 - Works as the final step of a `Pipeline(StandardScaler, SymbolicClassifier)` and inside
   `cross_val_score` with `StratifiedKFold` (`test_15_pipeline_and_cross_validation`).
 
+## 4b. PHASE 2 additions (image stack)
+
+Verified on 2026-11-21 with Pillow 13.0.0 and matplotlib 3.11.2 (plus contourpy 1.4.0,
+cycler 0.12.1, fonttools 4.68.0, kiwisolver 1.5.1, pyparsing 3.3.3, python-dateutil 4.0.0,
+tzdata 2026.6); `pip check` passes; a clean install reproduces the constraints file.
+
+- `ImageFile.LOAD_TRUNCATED_IMAGES` defaults to `False`; a truncated JPEG raises `OSError` on
+  `load()` (used for corruption detection).
+- `Image.quantization` returns tables {0: luma, 1: chroma} with 64 entries; the IJG quality-50
+  luminance table sums to 3688, so the sum-ratio quality estimate is order-independent.
+- `JpegImagePlugin.get_sampling` returns 0/1/2 for 4:4:4/4:2:2/4:2:0.
+- `numpy.bitwise_count` (NumPy >= 2.0) is used for Hamming distances.
+
 ## 5. Re-verification procedure
 
 Run before any change to Python, NumPy, scikit-learn, joblib or gplearn versions:

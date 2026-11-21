@@ -136,8 +136,12 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 | NFR-1..NFR-8, NFR-10, NFR-11 | Implemented and tested (package, config, logging, exceptions, Ruff/Pytest/CI config, `.gitignore`, resource limits). |
 | RPR-2 (seed scheme), RPR-3 (hash utilities), RPR-4 (constraints file + environment snapshot) | Implemented and tested. |
 | RPR-1 (run provenance) | `RunTracker` records the PHASE 1 fields; dataset, fold, checkpoint and cache identities are added in PHASES 2–3. |
-| All FR-D/F/M/E/A requirements | Not implemented (PHASES 2–7). |
+| FR-D1..FR-D7, FR-D5b | Implemented and tested on synthetic fixtures (PHASE 2); **not yet executed on the official dataset** (no access). |
+| RPR-1 dataset/fold identity | Implemented: archive SHA-256 dataset id, index/fold manifests, external artifact references in runs. |
+| FR-F/M/E/A requirements | Not implemented (PHASES 3–7). |
 
 ## Revision history
+
+- 2026-11-21 (PHASE 2): implementation status updated for data requirements.
 
 - 2026-11-21: PHASE 0 approval decisions incorporated (checkpoint, linear SVM primary, log-loss fitness, function set, ROC-AUC selection, experiment categories, Kaggle acquisition, training-only audit, complexity interpretation). Added RR-11..14, FR-D5b, FR-M6b, RPR-8.
