@@ -1,4 +1,4 @@
-# Exact versions of the TESTED environment (PHASE 1).
+# Exact versions of the TESTED environment (PHASE 2).
 # Generated on Windows 10 / CPython 3.12.3 with: pip freeze --exclude-editable
 # Used as CONSTRAINTS (pip install -c), not as requirements: entries that a
 # platform does not need (e.g. colorama on Linux) are simply ignored.
@@ -7,20 +7,28 @@
 annotated-types==0.8.0
 cloudpickle==3.1.3
 colorama==0.4.6
+contourpy==1.4.0
 coverage==7.17.4
+cycler==0.12.1
+fonttools==4.68.0
 gplearn==0.4.3
 iniconfig==2.3.1
 joblib==1.6.0
+kiwisolver==1.5.1
+matplotlib==3.11.2
 narwhals==2.29.0
 numpy==2.5.5
 packaging==26.3
+pillow==13.0.0
 pluggy==1.7.0
 psutil==7.2.2
 pydantic==2.14.4
 pydantic_core==2.50.5
 Pygments==2.21.0
+pyparsing==3.3.3
 pytest==9.2.0
 pytest-cov==7.1.0
+python-dateutil==4.0.0
 PyYAML==6.0.4
 ruff==0.17.6
 scikit-learn==1.9.1
@@ -28,3 +36,4 @@ scipy==1.18.1
 threadpoolctl==3.8.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
+tzdata==2026.6
