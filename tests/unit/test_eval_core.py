@@ -401,6 +401,26 @@ def test_wrong_unit_payload_rejected(tmp_path: Path) -> None:
         store.load_unit("rf__f1__r0__nall")
 
 
+def test_failure_records_never_collide_with_equal_timestamps(tmp_path: Path, monkeypatch) -> None:
+    """Regression: two attempts within one clock tick must both be kept, in order."""
+
+    class FrozenClock:
+        @staticmethod
+        def now(tz=None):
+            from datetime import datetime as real
+
+            return real(2026, 11, 21, 12, 0, 0, 123456, tzinfo=tz)
+
+    monkeypatch.setattr(ex, "datetime", FrozenClock)
+    store = ex.ResultStore(tmp_path, resolved_stub())
+    (store.dir / "failures").mkdir(parents=True)
+    store.save_failure("gp__f0__r0__nall", {"error": {"category": "FAILED_NONFINITE"}, "n": 1})
+    store.save_failure("gp__f0__r0__nall", {"error": {"category": "FAILED_NONFINITE"}, "n": 2})
+    attempts = store.attempts("gp__f0__r0__nall")
+    assert [(a["n"], a["attempt"]) for a in attempts] == [(1, 1), (2, 2)]
+    assert store.attempts("gp__f1__r0__nall") == []
+
+
 # ---------------------------------------------------------------- profiling
 def test_process_tree_monitor_measures_child() -> None:
     code = "import time; a = bytearray(80 * 1024 * 1024); time.sleep(1.0)"

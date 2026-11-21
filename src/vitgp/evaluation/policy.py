@@ -1,7 +1,8 @@
 """Failure, retry and continuation policy for evaluation units (PHASE 6A correction).
 
-Every failed attempt is stored as its own immutable record (``failures/<unit>__<UTC>.json``);
-nothing is overwritten or deleted. The policy only reads those records.
+Every failed attempt is stored as its own immutable record
+(``failures/<unit>__a<NNN>__<UTC>.json``); nothing is overwritten or deleted. The policy only
+reads those records.
 
 Categories
 * ``FAILED_NONFINITE`` (worker exit 3): a fail-closed numerical failure (non-finite fitness,

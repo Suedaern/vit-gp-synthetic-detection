@@ -263,9 +263,14 @@ class ResultStore:
         return atomic_write_json(self.unit_path(uid), content, overwrite=False)
 
     def save_failure(self, uid: str, info: dict[str, Any]) -> Path:
+        # The attempt number keeps names unique and ordered even when two attempts share a
+        # timestamp (coarse clocks); records are never overwritten.
+        attempt = len(self.attempts(uid)) + 1
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         return atomic_write_json(
-            self.dir / "failures" / f"{uid}__{stamp}.json", info, overwrite=False
+            self.dir / "failures" / f"{uid}__a{attempt:03d}__{stamp}.json",
+            {**info, "attempt": attempt},
+            overwrite=False,
         )
 
     def attempts(self, uid: str) -> list[dict[str, Any]]:
