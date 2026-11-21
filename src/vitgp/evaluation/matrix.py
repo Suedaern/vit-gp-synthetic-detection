@@ -11,7 +11,9 @@ Durations are *planning estimates* from stored pilot measurements, never results
 * nested unit = ``n_candidates x inner_folds`` inner fits (on ``(K-1)/K`` of the outer
   training rows) + one refit; the refit is costed as the most expensive candidate because the
   selection is unknown in advance (conservative);
-* seed-study unit = one refit of the (unknown) selected candidate, costed the same way;
+* seed-study unit = one refit of the (unknown) selected candidate, costed the same way; with a
+  ``reuse_source`` the *expected* cost is a verified reuse (0 fits) while the conservative and
+  worst estimates assume reuse is refused and the fit is executed;
 * grid-evaluation unit = one fit of its candidate;
 * expected/conservative/worst = expected x 1 / x ``conservative_factor`` / x ``worst_factor``.
 """
@@ -53,6 +55,8 @@ class Scenario(_Model):
     estimates: str
     ledger_entries_at_freeze: int = Field(ge=0)
     experiments: list[ScenarioEntry] = Field(min_length=1)
+    #: ordered execution stages (S1, S2, ...): experiment names, each listed exactly once
+    stages: dict[str, list[str]] = Field(default_factory=dict)
 
 
 class FamilyEstimate(_Model):
@@ -134,10 +138,12 @@ def _experiment_rows(
     entry: ScenarioEntry,
     config: ExperimentConfig,
     *,
+    stage: str,
     project_root: Path,
     master_seed: int,
     est: Estimates,
     source_names: dict[str, str],
+    reuse_names: dict[str, str],
 ) -> list[dict[str, Any]]:
     rows = []
     n_full = est.n_outer_train
@@ -159,6 +165,7 @@ def _experiment_rows(
                     uid = unit_id(family, fold, rep, None, cand_index)
                     seed_inner = None
                     depends = ""
+                    reuse_source = ""
                     if config.mode == "nested" and n_cand > 1:
                         n_inner_fits, n_refit, n_grid = n_cand * k_inner, 1, 0
                         inner_s = sum(fit_seconds(family, c, n_inner, est) for c in cands)
@@ -179,10 +186,24 @@ def _experiment_rows(
                         source = source_names[config.name]
                         depends = f"{source}:{unit_id(family, fold, 0, None)}"
                         cfg = f"selected in {source} (outer fold {fold}, repetition 0)"
+                        if config.name in reuse_names:
+                            reuse_source = reuse_names[config.name]
+                            depends += (
+                                f"; {reuse_source}:{family}__c<selected>__f{fold}__r{rep}__nall"
+                                f"; {reuse_source}:{family}__c<selected>__f{fold}__r0__nall"
+                            )
                     seconds += est.unit_overhead_s
+                    fits = n_inner_fits + n_refit + n_grid
+                    if reuse_source:
+                        # Expected: verified reuse (no fit). Conservative/worst: reuse refused,
+                        # the seed-study fit is executed.
+                        expected, n_expected_fits = 0.0, 0
+                    else:
+                        expected, n_expected_fits = seconds, fits
                     rows.append(
                         {
                             "order": order,
+                            "stage": stage,
                             "experiment": config.name,
                             "optional": entry.optional,
                             "kind": config.kind,
@@ -201,10 +222,12 @@ def _experiment_rows(
                             "model_seed": model_seed(master_seed, family, rep, fold),
                             "inner_seed": seed_inner,
                             "n_inner_fits": n_inner_fits,
-                            "n_refits": n_refit,
+                            "n_refits": n_refit if n_expected_fits else 0,
                             "n_grid_fits": n_grid,
-                            "n_fits": n_inner_fits + n_refit + n_grid,
-                            "est_expected_s": round(seconds, 1),
+                            "n_fits": n_expected_fits,
+                            "n_fits_if_not_reused": fits,
+                            "reuse_source": reuse_source,
+                            "est_expected_s": round(expected, 1),
                             "est_conservative_s": round(seconds * est.conservative_factor, 1),
                             "est_worst_s": round(seconds * est.worst_factor, 1),
                             "n_jobs": spec.n_jobs,
@@ -215,6 +238,26 @@ def _experiment_rows(
                         }
                     )
     return rows
+
+
+def _check_stages(scenario: Scenario, names: list[str], deps: dict[str, list[str]]) -> dict:
+    """Stage of every experiment; each listed once; dependencies in the same or earlier stage."""
+    if not scenario.stages:
+        return dict.fromkeys(names, "")
+    stage_of: dict[str, str] = {}
+    order = list(scenario.stages)
+    for stage, members in scenario.stages.items():
+        for name in members:
+            if name in stage_of or name not in names:
+                raise ConfigError(f"stage {stage}: unknown or repeated experiment {name!r}")
+            stage_of[name] = stage
+    if set(stage_of) != set(names):
+        raise ConfigError(f"experiments without a stage: {sorted(set(names) - set(stage_of))}")
+    for name, sources in deps.items():
+        for source in sources:
+            if order.index(stage_of[source]) > order.index(stage_of[name]):
+                raise ConfigError(f"{name} runs in a stage before its dependency {source}")
+    return stage_of
 
 
 def build_matrix(
@@ -230,16 +273,33 @@ def build_matrix(
     by_path = {
         Path(e.path).as_posix(): c for e, c in zip(scenario.experiments, configs, strict=True)
     }
+
+    def earlier(config: ExperimentConfig, ref: str | None, what: str) -> ExperimentConfig:
+        source = by_path.get(Path(ref or "").as_posix())
+        if source is None or names.index(source.name) > names.index(config.name):
+            raise ConfigError(
+                f"{config.name}: {what} must be an earlier experiment of the scenario"
+            )
+        return source
+
     source_names: dict[str, str] = {}
-    for position, config in enumerate(configs):
+    reuse_names: dict[str, str] = {}
+    deps: dict[str, list[str]] = {}
+    for config in configs:
         if config.mode != "seed_study":
             continue
-        source = by_path.get(Path(config.selection_source or "").as_posix())
-        if source is None or names.index(source.name) > position:
-            raise ConfigError(
-                f"{config.name}: selection_source must be an earlier experiment of the scenario"
-            )
-        source_names[config.name] = source.name
+        source_names[config.name] = earlier(
+            config, config.selection_source, "selection_source"
+        ).name
+        deps[config.name] = [source_names[config.name]]
+        if config.reuse_source is not None:
+            sweep = earlier(config, config.reuse_source, "reuse_source")
+            if sweep.mode != "grid_evaluation" or sweep.protocol != config.protocol:
+                raise ConfigError(f"{config.name}: reuse_source must be a grid_evaluation "
+                                  "experiment with the same protocol")  # fmt: skip
+            reuse_names[config.name] = sweep.name
+            deps[config.name].append(sweep.name)
+    stage_of = _check_stages(scenario, names, deps)
     rows: list[dict[str, Any]] = []
     for order, (entry, config) in enumerate(zip(scenario.experiments, configs, strict=True), 1):
         rows.extend(
@@ -247,10 +307,12 @@ def build_matrix(
                 order,
                 entry,
                 config,
+                stage=stage_of[config.name],
                 project_root=project_root,
                 master_seed=master_seed,
                 est=est,
                 source_names=source_names,
+                reuse_names=reuse_names,
             )
         )
     return {
@@ -259,6 +321,7 @@ def build_matrix(
         "description": scenario.description,
         "master_seed": master_seed,
         "estimates_file": scenario.estimates,
+        "stages": scenario.stages,
         "units": rows,
         "summary": summarise_matrix(rows, configs, est),
         "matrix_sha256": sha256_json(rows),
@@ -266,15 +329,16 @@ def build_matrix(
 
 
 def _gp_seeds(configs: list[ExperimentConfig]) -> dict[str, int]:
-    """Distinct GP training seeds (repetitions) available for each protocol's selected config.
+    """Planned GP training seeds of each protocol's *selected* configuration.
 
-    Nested repetitions give the selected configuration directly; seed-study repetitions refit
-    it; grid-evaluation repetitions contain it because every candidate is fitted with the
-    unit's seed (identical seed derivation, see ``worker.model_seed``).
+    Counted from nested repetitions (the selected configuration itself) and seed-study
+    repetitions (refits of it, executed or verified reuse). Sweep repetitions are not counted:
+    they become seed replicates only through a verified seed-study reuse. Whether five valid
+    fits actually exist is checked on the stored results, not here.
     """
     reps: dict[str, set[int]] = {}
     for c in configs:
-        if "gp" in c.families:
+        if "gp" in c.families and c.mode in ("nested", "seed_study"):
             reps.setdefault(c.protocol, set()).update(c.repetitions)
     return {p: len(r) for p, r in sorted(reps.items())}
 
@@ -283,8 +347,8 @@ def _duplicates(configs: list[ExperimentConfig]) -> int:
     """Nested refits that a grid-evaluation unit of the same protocol/search/fold/rep repeats.
 
     The nested refit of repetition r on fold k uses exactly the same data, seed and parameters
-    as the grid unit (k, r) of the selected candidate. Counted once as a determinism replicate,
-    never as independent evidence.
+    as the grid unit (k, r) of the selected candidate. Used as the determinism reference for
+    reuse, never as independent evidence.
     """
     grid = {
         (c.protocol, f, s.search, k, r)
@@ -312,23 +376,26 @@ def summarise_matrix(
         hours: dict[str, float] = {}
         for r in selected:
             f = fits.setdefault(
-                r["family"], {"inner": 0, "refit": 0, "grid": 0, "total": 0, "units": 0}
+                r["family"],
+                {"inner": 0, "refit": 0, "grid": 0, "total": 0, "units": 0, "reuse_units": 0},
             )
             f["inner"] += r["n_inner_fits"]
             f["refit"] += r["n_refits"]
             f["grid"] += r["n_grid_fits"]
             f["total"] += r["n_fits"]
             f["units"] += 1
+            f["reuse_units"] += bool(r["reuse_source"])
             hours[r["family"]] = hours.get(r["family"], 0.0) + r["est_expected_s"] / 3600
-        expected = sum(r["est_expected_s"] for r in selected) / 3600
         return {
             "units": len(selected),
+            "reuse_units": sum(bool(r["reuse_source"]) for r in selected),
             "fits_by_family": dict(sorted(fits.items())),
-            "fits_total": sum(f["total"] for f in fits.values()),
+            "fits_total": sum(r["n_fits"] for r in selected),
+            "fits_total_if_no_reuse": sum(r["n_fits_if_not_reused"] for r in selected),
             "expected_h_by_family": {k: round(v, 2) for k, v in sorted(hours.items())},
-            "expected_h": round(expected, 2),
-            "conservative_h": round(expected * est.conservative_factor, 2),
-            "worst_h": round(expected * est.worst_factor, 2),
+            "expected_h": round(sum(r["est_expected_s"] for r in selected) / 3600, 2),
+            "conservative_h": round(sum(r["est_conservative_s"] for r in selected) / 3600, 2),
+            "worst_h": round(sum(r["est_worst_s"] for r in selected) / 3600, 2),
             "peak_rss_mib": max((r["est_peak_rss_mib"] for r in selected), default=0),
             "disk_mib": round(len(selected) * est.unit_disk_kib / 1024, 1),
             "longest_unit_worst_h": round(
@@ -336,17 +403,21 @@ def summarise_matrix(
             ),
         }
 
-    by_experiment = {}
+    by_experiment: dict[str, dict[str, Any]] = {}
     for r in rows:
         e = by_experiment.setdefault(
-            r["experiment"], {"order": r["order"], "optional": r["optional"], "mode": r["mode"],
-                              "protocol": r["protocol"], "units": 0, "fits": 0, "expected_h": 0.0}
+            r["experiment"], {"order": r["order"], "stage": r["stage"], "optional": r["optional"],
+                              "mode": r["mode"], "protocol": r["protocol"], "units": 0, "fits": 0,
+                              "fits_if_no_reuse": 0, "expected_h": 0.0, "worst_h": 0.0}
         )  # fmt: skip
         e["units"] += 1
         e["fits"] += r["n_fits"]
+        e["fits_if_no_reuse"] += r["n_fits_if_not_reused"]
         e["expected_h"] += r["est_expected_s"] / 3600
+        e["worst_h"] += r["est_worst_s"] / 3600
     for e in by_experiment.values():
         e["expected_h"] = round(e["expected_h"], 2)
+        e["worst_h"] = round(e["worst_h"], 2)
     gp_seeds = _gp_seeds(configs)
     return {
         "required": block([r for r in rows if not r["optional"]]),

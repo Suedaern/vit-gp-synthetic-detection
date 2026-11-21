@@ -57,6 +57,10 @@ class ExperimentConfig(BaseModel):
     #: repetition 0) with new seeds; isolates training randomness from selection variability.
     mode: Literal["nested", "grid_evaluation", "seed_study"] = "nested"
     selection_source: str | None = None
+    #: seed_study only: a grid_evaluation experiment whose unit (fold k, repetition r, selected
+    #: candidate) may be reused instead of refitting, but only if every identity field matches
+    #: (``vitgp.evaluation.reuse``); otherwise the seed-study fit is executed.
+    reuse_source: str | None = None
     #: also compute metrics on the training partition (diagnostic; never used for selection)
     train_metrics: bool = False
 
@@ -72,6 +76,8 @@ class ExperimentConfig(BaseModel):
             raise ValueError("main experiments must use full outer training partitions")
         if (self.mode == "seed_study") != (self.selection_source is not None):
             raise ValueError("seed_study requires selection_source (and only seed_study uses it)")
+        if self.reuse_source is not None and self.mode != "seed_study":
+            raise ValueError("reuse_source is only allowed for seed_study experiments")
         if self.mode == "seed_study" and 0 in self.repetitions:
             raise ValueError(
                 "seed_study repetitions must exclude 0 (repetition 0 is the nested run)"
@@ -109,6 +115,7 @@ def resolve(
     fold_manifest_sha256: str,
     selected_params: dict[str, dict[str, Any]] | None = None,
     selection_source_id: str | None = None,
+    reuse_source_id: str | None = None,
 ) -> dict[str, Any]:
     families = {}
     for family, spec in config.families.items():
@@ -151,6 +158,8 @@ def resolve(
         "train_metrics": config.train_metrics,
         "families": families,
     }
+    if reuse_source_id is not None:  # key added only when used: existing identities unchanged
+        body["reuse_source_id"] = reuse_source_id
     identity = sha256_json(body)
     return {**body, "experiment_id": f"{config.name}-{identity[:10]}", "identity_sha256": identity}
 
@@ -258,6 +267,15 @@ class ResultStore:
         return atomic_write_json(
             self.dir / "failures" / f"{uid}__{stamp}.json", info, overwrite=False
         )
+
+    def attempts(self, uid: str) -> list[dict[str, Any]]:
+        """Stored failed attempts of one unit, oldest first (immutable records)."""
+        folder = self.dir / "failures"
+        if not folder.exists():
+            return []
+        return [
+            json.loads(p.read_text(encoding="utf-8")) for p in sorted(folder.glob(f"{uid}__*.json"))
+        ]
 
     def failures(self) -> list[str]:
         return (

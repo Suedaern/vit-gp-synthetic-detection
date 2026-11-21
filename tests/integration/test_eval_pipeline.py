@@ -165,7 +165,9 @@ def test_all_families_nested_cv(project, capsys, protocol) -> None:
     assert set(payload["outer"]["metrics"]) >= {"roc_auc", "f1", "balanced_accuracy"}
     # resume: nothing recomputed
     assert ev(root, cache_id, "run", exp) == EXIT_OK
-    assert "completed 0, failed 0, already done 6" in capsys.readouterr().out
+    resumed = capsys.readouterr().out
+    assert "completed 0, failed 0," in resumed
+    assert "already done 6" in resumed
     assert ev(root, cache_id, "status", exp) == EXIT_OK
     status = json.loads(capsys.readouterr().out)
     assert status["label"].startswith("PILOT")
@@ -356,7 +358,13 @@ def test_worker_nonfinite_failure_is_categorised(project, monkeypatch) -> None:
 
 
 # ------------------------------------------------------------- PHASE 6A protocol tools
-def _scenario(root: Path, name: str, experiments: list[Path], ledger_entries: int) -> Path:
+def _scenario(
+    root: Path,
+    name: str,
+    experiments: list[Path],
+    ledger_entries: int,
+    stages: dict[str, list[str]] | None = None,
+) -> Path:
     est = Path(__file__).resolve().parents[2] / "configs" / "scenarios" / "estimates_v1.yaml"
     (root / "configs" / "scenarios").mkdir(parents=True, exist_ok=True)
     (root / "configs" / "scenarios" / "estimates_v1.yaml").write_text(
@@ -369,8 +377,9 @@ def _scenario(root: Path, name: str, experiments: list[Path], ledger_entries: in
         "estimates": "configs/scenarios/estimates_v1.yaml",
         "ledger_entries_at_freeze": ledger_entries,
         "experiments": [{"path": e.relative_to(root).as_posix()} for e in experiments],
+        "stages": stages or {},
     }
-    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    path.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
     return path
 
 
@@ -397,14 +406,18 @@ def test_freeze_check_and_matrix(project, capsys) -> None:
     ]
     ledger_n = len(read_ledger(root / "artifacts" / "ledger" / "test_access.jsonl"))
     scenario = _scenario(root, "t_freeze", exps, ledger_n)
+    argv = ["--project-root", str(root), "eval"]
     args = type("A", (), {"config": None})()
+    checks = {c["check"]: c for c in freeze_checks(_context(args, root), scenario, cache_id)}
+    assert "matrix files missing" in checks["matrix_current_and_gp_seeds"]["detail"]
+    assert main([*argv, "matrix", "--scenario", str(scenario)]) == 0  # -> docs/protocol
     checks = {c["check"]: c for c in freeze_checks(_context(args, root), scenario, cache_id)}
     assert checks["git_clean"]["ok"] is False  # synthetic project is not a clean git tree
     for name in (
         "artifact_hashes",
         "test_access_ledger_unchanged",
         "experiments_resolve_and_not_started",
-        "matrix_and_gp_seeds",
+        "matrix_current_and_gp_seeds",
     ):
         assert checks[name]["ok"], checks[name]
     assert set(checks["artifact_hashes"]["detail"]) == {
@@ -414,8 +427,7 @@ def test_freeze_check_and_matrix(project, capsys) -> None:
     wrong = _scenario(root, "t_freeze_ledger", exps[:1], ledger_n + 1)
     checks = {c["check"]: c for c in freeze_checks(_context(args, root), wrong, cache_id)}
     assert not checks["test_access_ledger_unchanged"]["ok"]
-    assert not checks["matrix_and_gp_seeds"]["ok"]  # one GP seed only
-    argv = ["--project-root", str(root), "eval"]
+    assert not checks["matrix_current_and_gp_seeds"]["ok"]  # matrix missing / one GP seed
     assert main([*argv, "freeze-check", "--scenario", str(wrong), "--cache-id", cache_id]) != 0
     assert "freeze check failed" in capsys.readouterr().err
 
@@ -447,3 +459,97 @@ def test_grid_unit_reproduces_the_nested_refit(project) -> None:
     assert g["model_seed"] == n["model_seed"]
     assert g["outer"]["diagnostics"]["expression"] == n["outer"]["diagnostics"]["expression"]
     assert g["outer"]["metrics"] == n["outer"]["metrics"]
+
+
+def _write_static_protocol_files(root: Path) -> None:
+    from vitgp.evaluation.freeze import STATIC_FILES
+
+    for rel in STATIC_FILES:
+        path = root / rel
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"synthetic {rel}\n", encoding="utf-8")
+
+
+def test_frozen_stages_with_verified_reuse(project, capsys) -> None:
+    """Freeze -> stage dry run -> S1 nested -> S2 sweep -> S3 seed study: rep 1 reuses the
+    verified sweep unit, rep 2 (absent from the sweep) is executed; frozen files are enforced."""
+    import argparse
+    import dataclasses
+
+    from vitgp.data.commands import _context
+    from vitgp.errors import IntegrityError
+    from vitgp.evaluation.commands import cmd_freeze, cmd_stage
+
+    root, cache_id, _ = project
+    _write_static_protocol_files(root)
+    search = root / "configs" / "search" / "gp_stage.yaml"
+    search.write_text(
+        yaml.safe_dump({**GP_SEARCH, "seed_name": "t_gp_stage",
+                        "fixed": {**GP_SEARCH["fixed"], "audit_rows": 30}}),
+        encoding="utf-8",
+    )  # fmt: skip
+    fams = {"gp": {"search": "configs/search/gp_stage.yaml"}}
+    nested = experiment(root, "t_st_nested", kind="main", families=fams, outer_folds=[0])
+    grid = experiment(
+        root, "t_st_grid", kind="main", families=fams, outer_folds=[0], repetitions=[0, 1],
+        mode="grid_evaluation",
+    )  # fmt: skip
+    study = experiment(
+        root, "t_st_study", kind="main", families=fams, outer_folds=[0], repetitions=[1, 2, 3, 4],
+        mode="seed_study", selection_source=nested.relative_to(root).as_posix(),
+        reuse_source=grid.relative_to(root).as_posix(),
+    )  # fmt: skip
+    ledger_n = len(read_ledger(root / "artifacts" / "ledger" / "test_access.jsonl"))
+    stages = {"S1": ["t_st_nested"], "S2": ["t_st_grid"], "S3": ["t_st_study"]}
+    scenario = _scenario(root, "t_st", [nested, grid, study], ledger_n, stages)
+    assert main(["--project-root", str(root), "eval", "matrix", "--scenario", str(scenario)]) == 0
+    clean = {"available": True, "dirty": False, "commit": "f" * 40, "branch": "main"}
+    ctx = dataclasses.replace(_context(argparse.Namespace(config=None), root), git=clean)
+
+    def ns(**kw):
+        base = {"config": None, "scenario": scenario, "cache_id": cache_id, "max_units": None,
+                "dry_run": False}  # fmt: skip
+        return argparse.Namespace(**{**base, **kw})
+
+    with pytest.raises(Exception, match="no freeze manifest"):
+        cmd_stage(ctx, ns(stage="S1"))
+    assert cmd_freeze(ctx, ns()) == EXIT_OK
+    manifest = json.loads(
+        (root / "docs" / "protocol" / "freeze_manifest_t_st.json").read_text(encoding="utf-8")
+    )
+    assert manifest["git_commit"] == "f" * 40
+    assert "configs/search/gp_stage.yaml" in manifest["files"]
+    with pytest.raises(IntegrityError, match="immutable"):
+        cmd_freeze(ctx, ns())
+    assert cmd_stage(ctx, ns(stage="S1", dry_run=True)) == EXIT_OK
+    assert '"dry_run": true' in capsys.readouterr().out
+    for stage in ("S1", "S2", "S3"):
+        assert cmd_stage(ctx, ns(stage=stage)) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "reused verified sweep unit gp__c" in out
+    assert "reuse refused (sweep unit" in out
+    units = experiment_dir(root, "t_st_study") / "units"
+    r1 = json.loads((units / "gp__f0__r1__nall.json").read_text("utf-8"))["payload"]
+    r2 = json.loads((units / "gp__f0__r2__nall.json").read_text("utf-8"))["payload"]
+    assert r1["reuse"]["reused"] is True
+    sweep_dir = experiment_dir(root, "t_st_grid") / "units"
+    sweep_unit = sweep_dir / f"{r1['reuse']['sweep_unit_id']}.json"
+    sweep_payload = json.loads(sweep_unit.read_text("utf-8"))["payload"]
+    assert r1["outer"]["metrics"] == sweep_payload["outer"]["metrics"]
+    assert r1["model_seed"] == sweep_payload["model_seed"]
+    assert r2["reuse"]["reused"] is False
+    assert "not completed" in r2["reuse"]["reason"]
+    audit = r2["outer"]["diagnostics"]["audit"]
+    assert audit["rows"] == min(30, r2["n_outer_train"])  # all rows if the partition is smaller
+    assert audit["n_train"] == r2["n_outer_train"]  # training partition only
+    assert r2["review_flags"] == audit["review_flags"]
+    assert r2["outer_train_ids_sha256"] == r1["outer_train_ids_sha256"]
+    # any change of a frozen protocol file blocks further main runs
+    original = search.read_text(encoding="utf-8")
+    search.write_text(original + "# edited\n", encoding="utf-8")
+    try:
+        with pytest.raises(IntegrityError, match="changed since the freeze"):
+            cmd_stage(ctx, ns(stage="S1"))
+    finally:
+        search.write_text(original, encoding="utf-8")

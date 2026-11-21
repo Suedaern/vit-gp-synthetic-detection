@@ -30,10 +30,24 @@ from vitgp.evaluation.splits import (
 from vitgp.gp.estimator import NonFiniteFitnessError
 from vitgp.profiling.monitor import thread_configuration
 from vitgp.utils.fileio import atomic_write_json
+from vitgp.utils.hashing import sha256_bytes
 from vitgp.utils.resources import process_peak_rss_bytes
 from vitgp.utils.seeding import derive_seed
 
 EXIT_NONFINITE = 3
+
+
+def ids_sha256(image_ids: list[str], rows: Any) -> str:
+    """Identity of a set of training rows: SHA-256 of their image ids in row order."""
+    return sha256_bytes("\n".join(image_ids[i] for i in rows).encode("utf-8"))
+
+
+def review_flags(family: str, outer: dict[str, Any]) -> list[str]:
+    """Diagnostic warnings of the reported model (never a validity decision)."""
+    if family != "gp":
+        return []
+    audit = (outer.get("diagnostics") or {}).get("audit")
+    return list(audit["review_flags"]) if audit else []
 
 
 def model_seed(master_seed: int, family: str, repetition: int, outer_fold: int) -> int:
@@ -134,6 +148,9 @@ def execute(project_root: Path, spec: dict[str, Any], unit: dict[str, Any]) -> d
         "inner_seed": seed_inner if inner else None,
         "n_outer_train": len(outer_train),
         "n_outer_val": len(outer_val),
+        "outer_train_ids_sha256": ids_sha256(data.image_ids, outer_train),
+        "outer_val_ids_sha256": ids_sha256(data.image_ids, outer_val),
+        "review_flags": review_flags(family, result["outer"]),
         "load_s": load_s,
         "threads": thread_configuration(),
         "n_jobs": fam["n_jobs"],
