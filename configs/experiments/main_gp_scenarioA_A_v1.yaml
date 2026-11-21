@@ -1,0 +1,13 @@
+# PROPOSED (PHASE 5 Stage C). Not executed until explicitly approved.
+name: main_gp_scenarioA_A_v1
+kind: main
+description: >-
+  Scenario A GP, Protocol A: nested CV (5 outer x 3 inner), 6 parsimony candidates, pop 1000, 40 generations, 5 seeds (repetitions vary all GP seeds; folds fixed).
+protocol: A
+families:
+  gp: {search: configs/search/gp_scenario_a.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0, 1, 2, 3, 4]
+inner_folds: 3
+repetitions: [0, 1, 2, 3, 4]
+mode: nested
+train_metrics: true

@@ -15,11 +15,11 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**PHASE 4 (baseline evaluation framework) implemented, awaiting review.** Nested CV over the
-frozen training embeddings (Protocols A and C), MLP / Random Forest / Linear SVM baselines,
-profiling and resumable experiment runs exist; Stage B pilots are done (exploratory only). The main
-experiment matrix has **not** been run and requires approval ([docs/evaluation.md](docs/evaluation.md)).
-No test data has been used and **no research results exist**.
+**PHASE 5 (GP implementation and feasibility) completed, awaiting review.** A fail-closed GP
+classifier (gplearn, unmodified) is integrated into the nested-CV framework; feasibility pilots
+(training data only, exploratory) and a unified main-experiment proposal with two budget scenarios
+exist ([docs/gp.md](docs/gp.md)). No main experiment has been run, no test data has been used and
+**no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -27,8 +27,8 @@ No test data has been used and **no research results exist**.
 | 1 | Repository, packaging, configuration, tests, CI | Approved |
 | 2 | Dataset acquisition, validation, audit, folds | Approved (overlap accepted as documented limitation) |
 | 3 | Frozen ViT feature extraction and caching | Approved |
-| 4 | Baselines, cross-validation, metrics, test guard | Framework + pilots done; main matrix awaits approval |
-| 5 | GP, parsimony experiments, complexity analysis | Not started |
+| 4 | Baselines, cross-validation, metrics, test guard | Approved (main matrix deferred) |
+| 5 | GP, parsimony experiments, complexity analysis | Implemented + pilots; main design awaits approval |
 | 6 | Orchestration, profiling, result tracking | Not started |
 | 7 | Statistical analysis, final test, reports | Not started |
 
@@ -120,6 +120,7 @@ will be raised only after pilot measurements.
 - [Dataset engineering](docs/dataset.md)
 - [Feature extraction](docs/features.md)
 - [Baseline evaluation](docs/evaluation.md)
+- [Genetic programming](docs/gp.md)
 - [Setup](docs/setup.md)
 
 ## Methodological commitments

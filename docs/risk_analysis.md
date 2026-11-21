@@ -93,6 +93,16 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 | R-F5 | Restricted test cache misuse in later phases | guard + ledger + source-scan tests; purposes limited to feature_extraction |
 | R-F6 | Memory-mapped files are locked on Windows while open | release memmaps before modifying/deleting caches |
 
+## 6d. GP risks observed in PHASE 5
+
+| ID | Risk | Status / mitigation |
+|---|---|---|
+| R-P1 | Log-loss landscape collapse to 1-node programs with unit-scale inputs (observed at every parsimony value) | diagnosed (sigmoid saturation); input scale 0.1 proposed, needs approval |
+| R-P2 | Bloat at low parsimony raises cost ~2× and makes runtimes seed-dependent | measured multipliers; per-unit stop condition (3× estimate) |
+| R-P3 | Pilot-informed GP settings (tournament 3, input scale) introduce mild optimistic bias in CV | documented; locked test set is the unbiased estimate |
+| R-P4 | GP may be under-optimised at laptop budgets (pilot val ROC-AUC 0.85-0.88 vs baselines 0.97-0.99) | budget stated explicitly; Scenario A offers a stronger search |
+| R-P5 | Inf program outputs pass fitness checks (finite clipped loss) | final program outputs checked; limitation documented |
+
 ## 7. Interpretation limitations
 
 | ID | Risk | Mitigation |

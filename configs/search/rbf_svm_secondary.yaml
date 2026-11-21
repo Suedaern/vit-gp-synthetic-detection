@@ -1,0 +1,10 @@
+# PROPOSED (PHASE 5 Stage C). Not executed until explicitly approved.
+# Untuned secondary analysis: fixed C = 1, gamma = scale (NOT comparable to tuned baselines).
+family: rbf_svm
+strategy: grid
+seed_name: secondary_rbf_v1
+fixed:
+  gamma: scale
+  cache_size: 1000
+space:
+  C: [1.0]

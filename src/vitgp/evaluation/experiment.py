@@ -51,7 +51,8 @@ class ExperimentConfig(BaseModel):
     repetitions: list[int] = Field(min_length=1)
     train_subsample: list[int | None] = Field(default_factory=lambda: [None])
     #: nested (default): selection on inner folds + one outer evaluation.
-    #: grid_evaluation (pilot only): every candidate evaluated separately on the outer fold.
+    #: grid_evaluation: every candidate evaluated separately on each outer fold. Descriptive
+    #: only (e.g. the RQ2 parsimony sweep); these outer scores are NEVER used for selection.
     #: seed_study: refit each outer fold's selected configuration (from ``selection_source``,
     #: repetition 0) with new seeds; isolates training randomness from selection variability.
     mode: Literal["nested", "grid_evaluation", "seed_study"] = "nested"
@@ -69,8 +70,6 @@ class ExperimentConfig(BaseModel):
             raise ValueError("train_subsample sizes must be >= 100 or null")
         if self.kind == "main" and any(n is not None for n in self.train_subsample):
             raise ValueError("main experiments must use full outer training partitions")
-        if self.mode == "grid_evaluation" and self.kind != "pilot":
-            raise ValueError("grid_evaluation evaluates candidates on outer folds: pilots only")
         if (self.mode == "seed_study") != (self.selection_source is not None):
             raise ValueError("seed_study requires selection_source (and only seed_study uses it)")
         if self.mode == "seed_study" and 0 in self.repetitions:

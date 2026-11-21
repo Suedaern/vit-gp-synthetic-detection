@@ -1,0 +1,15 @@
+# PROPOSED (PHASE 5 Stage C). Not executed until explicitly approved.
+name: seed_study_baselines_A_v1
+kind: main
+description: >-
+  Seed study, Protocol A: refit each outer fold's selected MLP/RF configuration from main_protocol_A_v1 with 4 further seeds (training randomness only).
+protocol: A
+families:
+  mlp: {search: configs/search/mlp.yaml, n_jobs: 1, blas_threads: 4}
+  rf: {search: configs/search/rf.yaml, n_jobs: 4, blas_threads: 1}
+outer_folds: [0, 1, 2, 3, 4]
+inner_folds: 3
+repetitions: [1, 2, 3, 4]
+mode: seed_study
+train_metrics: true
+selection_source: configs/experiments/main_protocol_A_v1.yaml

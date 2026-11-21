@@ -195,7 +195,7 @@ inside the pipeline), `binary_metrics` (score = `predict_proba[:, 1]`), the same
 worker isolation and profiling. GP-specific outputs (expression, node count, depth, features,
 per-generation history) are added to the unit payload.
 
-### Proposed fail-closed handling of non-finite GP fitness (design only; not implemented)
+### Fail-closed handling of non-finite GP fitness: implemented in PHASE 5 (see `docs/gp.md` §3)
 
 - **Why:** gplearn selects with `np.argmin` in tournaments and final selection, and NumPy returns
   the first NaN as the minimum. One NaN program can propagate through selection

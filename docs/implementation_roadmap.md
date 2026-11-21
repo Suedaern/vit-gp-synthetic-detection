@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASES 0-3 approved (2026-11-21). PHASE 4 framework + pilots done; main matrix awaits
-approval. Each phase requires explicit approval.
+Status: PHASES 0-4 approved (2026-11-21). PHASE 5 implemented with pilots; unified main design
+awaits approval. Each phase requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -125,7 +125,11 @@ The test guard for final evaluation is deferred to PHASE 7 (no test access in PH
 
 ---
 
-## PHASE 5 — GP classifier, parsimony experiments, complexity analysis
+## PHASE 5 — GP classifier, parsimony experiments, complexity analysis  *(implemented + pilots)*
+
+**Delivered:** `vitgp.gp.estimator` (fail-closed GP), `gp` family, `grid_evaluation` and
+`seed_study` modes, GP pilots S1-S6, proposals for Scenario A/B, seed study and untuned RBF
+(`docs/gp.md`).
 
 **Deliverables:** `models.gp` pipeline, `gp.expression`, `gp.history` (complexity extraction already exists in `gp.inspect`); smoke tests on small real data; computational feasibility pilots (runtime, memory, bloat, scaling per parsimony arm); frozen main experiment matrix, budget and stopping criteria; CLI `vitgp gp-sweep`.
 
@@ -201,6 +205,8 @@ The test guard for final evaluation is deferred to PHASE 7 (no test access in PH
 3. DECIDED (no remote repository). Former question: whether to create a remote repository so that CI can actually run.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 5): GP implemented; collapse finding; Scenario A/B proposal.
 
 - 2026-11-21 (PHASE 4): evaluation framework, pilots and Stage C proposal.
 

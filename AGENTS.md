@@ -10,8 +10,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-3 approved. PHASE 4 framework and pilots done; the main experiment
-  matrix awaits explicit approval. PHASE 5 not approved.
+- Current status: PHASES 0-4 approved. PHASE 5 (GP) implemented with pilots; the unified main
+  experiment design awaits explicit approval. PHASE 6 not approved.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -55,6 +55,14 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
   separate design review and approval.
 - No remote repository, push or pull request.
 
+### GP rules (PHASE 5)
+
+- Use only `vitgp.gp.estimator.MonitoredSymbolicClassifier` (fail-closed per-generation
+  monitoring); never plain `SymbolicClassifier` for experiments. No `"auto"` parsimony, no
+  custom fitness, no gplearn modification. `FAILED_NONFINITE` units are failures, never results.
+- `input_scale` is a diagnostic option (default 1.0); its use in main experiments needs approval.
+- `grid_evaluation` outer scores are descriptive only and must never be used for selection.
+
 ### Evaluation rules (PHASE 4)
 
 - Classifier development uses training embeddings only (`vitgp.evaluation`); the evaluation and
@@ -62,7 +70,7 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Nested CV: tune on inner folds drawn from the outer training partition; report only outer
   scores as estimates. Pilot (`kind: pilot`) results are never research evidence.
 - Main experiments run only from a clean Git tree and only after explicit approval.
-- GP non-finite fitness: fail-closed per `docs/evaluation.md` §9 (design; implementation in PHASE 5).
+- GP non-finite fitness: fail-closed, implemented and tested (`docs/gp.md` §3).
 
 ### Evaluation protocols (approved after PHASE 2)
 

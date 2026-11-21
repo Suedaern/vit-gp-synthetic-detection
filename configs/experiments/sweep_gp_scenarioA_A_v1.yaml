@@ -1,0 +1,13 @@
+# PROPOSED (PHASE 5 Stage C). Not executed until explicitly approved.
+name: sweep_gp_scenarioA_A_v1
+kind: main
+description: >-
+  Scenario A RQ2 sweep, Protocol A: every parsimony coefficient fitted on each outer training partition and evaluated on its outer fold (descriptive; no selection).
+protocol: A
+families:
+  gp: {search: configs/search/gp_scenario_a.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0, 1, 2, 3, 4]
+inner_folds: 3
+repetitions: [0, 1, 2, 3, 4]
+mode: grid_evaluation
+train_metrics: true
