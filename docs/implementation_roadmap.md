@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASES 0-1 approved (2026-11-21). PHASE 2 executed on the official dataset; awaiting
-review of the escalated train/test overlap. Each phase requires explicit approval.
+Status: PHASES 0-2 approved (2026-11-21). PHASE 3 completed (feature extraction); awaiting
+review. Each phase requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -81,7 +81,12 @@ index|audit|integrity|folds|verify`; config schema v2; synthetic-fixture tests; 
 
 ---
 
-## PHASE 3 — Frozen ViT feature extraction
+## PHASE 3 — Frozen ViT feature extraction  *(completed, awaiting review)*
+
+**Delivered:** `src/vitgp/features/` (checkpoint, model, cache, commands), PyTorch 2.14.1+cu126 and
+Transformers 5.24.0, pinned checkpoint `3f49326e`, verified CLS-after-LayerNorm representation,
+batch size 32 from benchmark, train (100,000 × 768) and restricted test (20,000 × 768) caches,
+Protocol C group folds, restricted Protocol B mask (`docs/features.md`).
 
 **Deliverables:** `features.vit`, `features.extract`, `features.cache`; CLI `vitgp extract --split train|test`; checkpoint revision pinned in config; `docs/embeddings.md` with verified preprocessing and output specification.
 
@@ -192,6 +197,8 @@ index|audit|integrity|folds|verify`; config schema v2; synthetic-fixture tests; 
 3. DECIDED (no remote repository). Former question: whether to create a remote repository so that CI can actually run.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 3): PHASE 3 completed; protocols A/B/C added.
 
 - 2026-11-21 (PHASE 2): PHASE 1 decisions recorded; PHASE 2 implemented, real-data execution pending.
 

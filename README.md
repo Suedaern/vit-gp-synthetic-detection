@@ -15,18 +15,18 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**PHASE 2 (data engineering) completed on the official CIFAKE dataset, awaiting review.**
-Validation passed (100,000 train / 20,000 test, all 32×32 RGB JPEG, 0 corrupted). The
-cross-split integrity check found 378 exact train/test duplicates (escalated for review; split
-unchanged). See [docs/dataset.md](docs/dataset.md) §12. No model weights have been downloaded,
-no model has been trained and **no research results exist**.
+**PHASE 3 (frozen ViT feature extraction) completed, awaiting review.** Training
+(100,000 × 768) and restricted test (20,000 × 768) embeddings from the pinned
+`google/vit-base-patch16-224` (CLS after the final LayerNorm, FP32, GTX 1650) are extracted and
+verified; Protocol B/C artifacts exist. See [docs/features.md](docs/features.md). No classifier has
+been trained and **no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Requirements, architecture, protocol, risks | Approved with decisions |
 | 1 | Repository, packaging, configuration, tests, CI | Approved |
-| 2 | Dataset acquisition, validation, audit, folds | Executed on real data; overlap review pending |
-| 3 | Frozen ViT feature extraction and caching | Not started |
+| 2 | Dataset acquisition, validation, audit, folds | Approved (overlap accepted as documented limitation) |
+| 3 | Frozen ViT feature extraction and caching | Completed, awaiting review |
 | 4 | Baselines, cross-validation, metrics, test guard | Not started |
 | 5 | GP, parsimony experiments, complexity analysis | Not started |
 | 6 | Orchestration, profiling, result tracking | Not started |
@@ -46,7 +46,8 @@ Requires CPython 3.12. Full instructions, including Linux and future CUDA notes,
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -c requirements/constraints-py312.txt -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip install -r requirements/torch-cu126.txt --index-url https://download.pytorch.org/whl/cu126
+.\.venv\Scripts\python.exe -m pip install -c requirements/constraints-py312.txt -e ".[dev,features]"
 .\.venv\Scripts\python.exe -m pip check
 ```
 
@@ -64,6 +65,9 @@ trains models.
 | `vitgp data status` | Show acquisition and artifact state |
 | `vitgp data validate` / `index` / `audit` / `integrity` / `folds` | Pipeline steps (see [docs/dataset.md](docs/dataset.md)) |
 | `vitgp data verify [--deep]` | Re-verify the archive, the extraction and all artifact hashes |
+| `vitgp data group-folds` / `protocol-b-mask` | Protocol C folds / restricted Protocol B mask |
+| `vitgp features check` / `download` / `verify-model` / `benchmark` | Environment, pinned checkpoint, representation checks, batch-size benchmark |
+| `vitgp features extract --split train\|test` / `verify` | Resumable embedding extraction and cache verification |
 
 Exit codes: 0 OK, 1 internal error, 2 usage error, 3 configuration error, 4 other vitgp error
 (integrity, resources, artifacts, refused test access), 5 validation failed, 6 acquisition cannot
@@ -113,6 +117,7 @@ will be raised only after pilot measurements.
 - [Implementation roadmap](docs/implementation_roadmap.md)
 - [Compatibility report](docs/compatibility_report.md)
 - [Dataset engineering](docs/dataset.md)
+- [Feature extraction](docs/features.md)
 - [Setup](docs/setup.md)
 
 ## Methodological commitments

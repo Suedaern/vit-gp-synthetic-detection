@@ -241,6 +241,15 @@ tzdata 2026.6); `pip check` passes; a clean install reproduces the constraints f
 - `JpegImagePlugin.get_sampling` returns 0/1/2 for 4:4:4/4:2:2/4:2:0.
 - `numpy.bitwise_count` (NumPy >= 2.0) is used for Hamming distances.
 
+## 4c. PHASE 3 additions (deep-learning stack)
+
+torch 2.14.1+cu126 (CUDA runtime 12.6, cuDNN 9.10.02), transformers 5.24.0, huggingface_hub 2.4.0,
+safetensors 0.8.0, tokenizers 0.23.3; `pip check` passes. CUDA verified on the GTX 1650 (sm_75
+native kernels; CPU/GPU agreement within float32 rounding). Transformers 5 notes: `ViTModel` has
+no `encoder` attribute (children `embeddings`, `layers`, `layernorm`); `ViTImageProcessor`
+prefers a torchvision backend, so `ViTImageProcessorPil` is used explicitly. Details:
+`docs/features.md`.
+
 ## 5. Re-verification procedure
 
 Run before any change to Python, NumPy, scikit-learn, joblib or gplearn versions:

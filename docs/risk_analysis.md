@@ -82,6 +82,17 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 | R-D6 | Filesystem effects (antivirus scanning, 120k small files) slow I/O on Windows. | M | L | Measured per step; bounded parallelism available (`n_jobs`). |
 | R-D7 | Pillow/libjpeg version changes alter decoded pixels (pixel hashes, pHash). | L | M | Versions pinned and recorded per run; file SHA-256 is version-independent. |
 
+## 6c. Feature-extraction risks (PHASE 3)
+
+| ID | Risk | Status / mitigation |
+|---|---|---|
+| R-F1 | CUDA build newer than the driver's reported CUDA version | works by measurement (minor-version compatibility); a driver downgrade or another GPU must be re-checked with `vitgp features check` |
+| R-F2 | Non-bitwise differences across batch size / device | measured (≤ 1.7e-5); cache identity includes device and batch size; no cross-device equivalence claimed |
+| R-F3 | Transformers API drift (v5 restructured ViTModel, processor backends) | exact version pinned; representation verified by hooks and real-checkpoint tests |
+| R-F4 | 32→224 upsampling domain shift | documented limitation (also R-B3) |
+| R-F5 | Restricted test cache misuse in later phases | guard + ledger + source-scan tests; purposes limited to feature_extraction |
+| R-F6 | Memory-mapped files are locked on Windows while open | release memmaps before modifying/deleting caches |
+
 ## 7. Interpretation limitations
 
 | ID | Risk | Mitigation |
@@ -101,6 +112,8 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 5. **Shortcut / dataset validity (R-B1, R-L6)** → training-only audit and integrity-only cross-split check in PHASE 2, disclosed in reports.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 3): feature-extraction risks R-F1..R-F6.
 
 - 2026-11-21 (PHASE 2): R-G6 fail-closed requirement and R-G7 exclusion approved; data risks R-D1..R-D7 added.
 

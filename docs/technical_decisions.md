@@ -175,7 +175,24 @@ repository/push/PR.
 | Kaggle access | official `kaggle` CLI as an optional, user-installed tool invoked as a subprocess | HTTP API client | credentials handled only by the official tool |
 | Test isolation | restricted loader + purpose allow-list + append-only ledger + source-scan test | convention only | enforceable and auditable |
 
+## 12. PHASE 3 decisions
+
+| Choice | Decision | Reason / evidence |
+|---|---|---|
+| PyTorch build | 2.14.1+cu126 | empirically works on driver 552.44 (CUDA ≤ 12.4) via minor-version compatibility; native sm_75 kernels |
+| Transformers | 5.24.0 (`ViTModel` children: embeddings, layers, layernorm) | current release; API verified with a tiny model before use |
+| Weights format | `model.safetensors` only | no pickle loading; SHA-256 equals Hub LFS hash |
+| Processor | `ViTImageProcessorPil` (explicit) | default `ViTImageProcessor` now prefers a torchvision backend; PIL path equals the manual formula exactly |
+| Attention | `eager` | reference implementation; avoids SDPA kernel selection differences |
+| Precision | FP32, TF32 disabled | primary experiment; GTX 1650 has no Tensor Cores |
+| Batch size | 32 | GPU-bound (≈ 37 img/s for 4–96); 806 MiB reserved, ~4× headroom |
+| Cache identity | includes device, batch size, library versions | measured non-bitwise differences across batch sizes (5e-6) and devices (1.7e-5) |
+| Locks | core constraints without torch + `requirements/torch-cu126.txt` / `torch-cpu.txt` | one lock is not portable across CUDA/CPU |
+| Protocol C splitter | `StratifiedGroupKFold(5, shuffle=True)` over pixel-SHA-256 groups | keeps exact duplicates together; balance tolerance pre-registered (0.2 % of class size) |
+
 ## Revision history
+
+- 2026-11-21 (PHASE 3): §12 added.
 
 - 2026-11-21 (PHASE 2): §11 added.
 

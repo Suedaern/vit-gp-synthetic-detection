@@ -10,8 +10,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-1 approved. PHASE 2 executed on the official dataset (dataset id
-  1839206c1462371f); awaiting review (378 exact train/test duplicates escalated). PHASE 3 not approved.
+- Current status: PHASES 0-2 approved. PHASE 3 (feature extraction) completed; awaiting review.
+  PHASE 4 not approved.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -55,11 +55,27 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
   separate design review and approval.
 - No remote repository, push or pull request.
 
+### Evaluation protocols (approved after PHASE 2)
+
+- Protocol A (official split, original folds) is primary. Protocol B (378 exact overlaps excluded
+  from the test set) is final-evaluation-only sensitivity; never used for selection. Protocol C
+  (group-aware folds) is a CV sensitivity analysis; it never replaces the original folds.
+- The 378 overlaps are a documented limitation, not a known amount of performance inflation.
+
+### Feature rules (PHASE 3)
+
+- Embeddings come only from the pinned checkpoint `google/vit-base-patch16-224@3f49326e`, CLS after
+  the final LayerNorm, FP32, frozen. No mixed precision, fine-tuning, pooler or head.
+- Test embeddings live under `restricted/` and are opened only via the guard; never use them for
+  training, tuning, scaling, PCA, feature selection or metrics before final evaluation.
+- Never fall back silently between CUDA and CPU; never change the extraction configuration of an
+  existing cache (a different configuration yields a different cache id).
+
 ### Data rules (PHASE 2)
 
 - Acquisition only via the explicit `vitgp data acquire`; never overwrite or re-download verified data.
 - The official test index is read only through `vitgp.data.restricted.load_test_index` with an
-  approved purpose; every access is ledgered (`artifacts/ledger/test_access.jsonl`). Adding a
+  approved purpose (per resource: test_index, test_embeddings, protocol_b_mask); every access is ledgered (`artifacts/ledger/test_access.jsonl`). Adding a
   purpose requires phase approval.
 - Audits use the training split only; cross-split checks report aggregate counts only.
 - Dataset artifacts are immutable (manifest-verified); delete deliberately to recompute.

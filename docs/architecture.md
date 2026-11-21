@@ -29,6 +29,10 @@ evrimsel/
 └── tests/{unit,integration,smoke}/
 ```
 
+PHASE 3 added `src/vitgp/features/` (checkpoint, model, cache, commands), `data/protocol_b.py`,
+group-aware folds in `data/folds.py`, per-resource restricted access in `data/restricted.py`, and
+the `vitgp features` CLI (details: `docs/features.md`).
+
 PHASE 2 added `src/vitgp/data/` (layout, archive, acquire, discovery, images, validation, index,
 restricted, neardup, audit, integrity, folds, manifest, commands), `utils/parallel.py`,
 `ResourceMonitor` in `utils/resources.py`, external artifact references in run manifests, and the

@@ -178,7 +178,8 @@ planted). This illustrates why candidates require review.
 ## 11. Open items
 
 1. ~~Acquire the official dataset~~ (done 2026-11-21).
-2. **Owner review of the cross-split overlap (§12.6)**: decide how the 378 exact train/test
+2. ~~Owner review~~ — decided after PHASE 2: accepted as a documented limitation; Protocols A/B/C
+   defined (`docs/experiment_protocol.md` §2b). Former item: **owner review of the cross-split overlap (§12.6)**: decide how the 378 exact train/test
    duplicates are documented and whether a separately proposed sensitivity analysis is wanted.
    The official split remains unchanged.
 3. Owner decision on whether a group-aware CV sensitivity analysis should be proposed (§12.7).

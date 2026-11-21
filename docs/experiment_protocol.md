@@ -65,6 +65,27 @@ Implementation details, procedures and artifact layout: `docs/dataset.md` (PHASE
 - Representation: final-layer-normalised CLS token (`last_hidden_state[:, 0, :]`), 768-d float32. The pooler output is **not** used (see risk R-F2).
 - Inference in fp32, eval mode, no gradients. The same cache is used by all classifiers.
 
+## 2b. Evaluation protocols (approved after PHASE 2)
+
+The 378 exact train/test duplicates are a **documented benchmark limitation**, not evidence that
+the dataset is leakage-free, and not a known percentage of performance inflation. No CIFAKE image
+is deleted, moved, relabelled or modified.
+
+| Protocol | Definition | Role |
+|---|---|---|
+| **A — Official CIFAKE** | official 100,000 / 20,000 split, original stratified 5-fold CV | **primary benchmark** |
+| **B — Exact-overlap-excluded test** | final evaluation repeated on the 19,622 test images remaining after excluding the 378 exact matches (file or pixel SHA-256) | sensitivity analysis, final evaluation only |
+| **C — Group-aware CV** | stratified group 5-fold CV over the training split; exact-duplicate groups (pixel SHA-256) kept in one validation fold | CV sensitivity analysis, compared with Protocol A folds |
+
+Rules:
+- Protocol B results are never used for model selection. The exclusion mask is a restricted
+  artifact written in PHASE 3 with provenance and ledgered access. It cannot be read before final
+  evaluation and never reaches training or CV code. No test predictions are created before final
+  evaluation.
+- Protocol C does not replace the original folds. Both fold artifacts are versioned and hashed.
+  Grouping uses verified exact duplicates only, never unverified pHash candidates.
+- Reports always label results as Protocol A, B or C. Protocol A is the primary analysis.
+
 ## 3. Cross-validation strategy
 
 - `StratifiedKFold(n_splits=5, shuffle=True, random_state=<fold_seed>)` over the 100,000 official training images only, stratified by label. **[to fix before run]** `fold_seed`.
@@ -275,6 +296,8 @@ Differences that cannot be equalised (GP is orders of magnitude more expensive p
 - Non-dominated sets are computed exactly; baselines are shown as horizontal reference lines (performance only), not as points on the complexity axis.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 3): Protocols A (primary), B and C defined (§2b).
 
 - 2026-11-21 (PHASE 2): `'auto'` exclusion and fail-closed non-finite fitness policy approved; pHash threshold 4 pre-registered in configuration; reference to `docs/dataset.md`.
 

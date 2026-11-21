@@ -138,7 +138,8 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 | RPR-1 (run provenance) | `RunTracker` records the PHASE 1 fields; dataset, fold, checkpoint and cache identities are added in PHASES 2–3. |
 | FR-D1..FR-D7, FR-D5b | Implemented and tested on synthetic fixtures (PHASE 2); **not yet executed on the official dataset** (no access). |
 | RPR-1 dataset/fold identity | Implemented: archive SHA-256 dataset id, index/fold manifests, external artifact references in runs. |
-| FR-F/M/E/A requirements | Not implemented (PHASES 3–7). |
+| FR-F1..FR-F9 | Implemented and executed on the official dataset (PHASE 3, `docs/features.md`). |
+| FR-M/E/A requirements | Not implemented (PHASES 4–7). |
 
 ## Revision history
 

@@ -82,22 +82,33 @@ Updating dependencies:
 
 Never install project dependencies globally. Never commit `.venv/`.
 
-## 6. Hardware-specific dependencies (PHASE 3) [unverified]
+## 6. Hardware-specific dependencies (PHASE 3) [CUDA path tested on Windows]
 
-PyTorch and `transformers` are not installed in PHASE 1. In PHASE 3:
+PyTorch is hardware-specific and is installed **before** the package extras:
 
-- **CPU-only:** `pip install torch` from PyPI. On Windows the PyPI wheel is CPU-only.
-- **CUDA:** install a CUDA build of PyTorch from the official PyTorch package index
-  (`--index-url https://download.pytorch.org/whl/cu1XX`). Choose a CUDA build that is **≤ the
-  driver-supported CUDA version** (12.4 on the reference machine, from `vitgp env`).
-  The exact command, versions and a separate constraints file per variant (CPU / CUDA) will be
-  fixed and tested in PHASE 3.
-- `vitgp env` reports the driver-supported CUDA version and the PyTorch CUDA runtime separately.
-  They are different things: the driver version is an upper bound, the runtime is what PyTorch was
-  built with.
+```powershell
+# CUDA (tested: Windows 10, GTX 1650 sm_75, NVIDIA driver 552.44)
+.\.venv\Scripts\python.exe -m pip install -r requirements/torch-cu126.txt --index-url https://download.pytorch.org/whl/cu126
+# or CPU-only (UNVERIFIED locally; used by CI)
+.\.venv\Scripts\python.exe -m pip install -r requirements/torch-cpu.txt --index-url https://download.pytorch.org/whl/cpu
+# then
+.\.venv\Scripts\python.exe -m pip install -c requirements/constraints-py312.txt -e ".[dev,features]"
+.\.venv\Scripts\python.exe -m pip check
+vitgp features check
+```
+
+Compatibility was decided by **measurement, not by version numbers**. `nvidia-smi` reports that
+driver 552.44 supports up to CUDA 12.4, yet the cu126 build (CUDA runtime 12.6, cuDNN 9.10) runs
+correctly. It relies on CUDA minor-version compatibility and ships native `sm_75` kernels.
+`vitgp features check` reports `native_kernels_for_device: true`. CPU/GPU results agree within
+float32 rounding (`docs/features.md`). Check another GPU/driver combination the same way before
+use.
+
+`vitgp env` and `vitgp features check` report the driver-supported CUDA version and the PyTorch CUDA
+runtime separately; they are different things.
 
 The GTX 1650 (Turing, compute capability 7.5) has no Tensor Cores and no bf16/TF32 support;
-fp32 inference is planned.
+the primary experiment uses FP32 only (TF32 is disabled explicitly).
 
 ## 7. Dataset acquisition and credentials (PHASE 2) [implemented; real download not yet executed]
 
