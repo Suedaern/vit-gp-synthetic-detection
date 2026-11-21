@@ -29,6 +29,9 @@ evrimsel/
 └── tests/{unit,integration,smoke}/
 ```
 
+PHASE 4 added `src/vitgp/evaluation/` (metrics, models, search, splits, nested, experiment,
+worker, commands) and `src/vitgp/profiling/`; details in `docs/evaluation.md`.
+
 PHASE 3 added `src/vitgp/features/` (checkpoint, model, cache, commands), `data/protocol_b.py`,
 group-aware folds in `data/folds.py`, per-resource restricted access in `data/restricted.py`, and
 the `vitgp features` CLI (details: `docs/features.md`).

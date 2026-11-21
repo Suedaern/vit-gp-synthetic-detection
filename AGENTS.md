@@ -10,8 +10,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-2 approved. PHASE 3 (feature extraction) completed; awaiting review.
-  PHASE 4 not approved.
+- Current status: PHASES 0-3 approved. PHASE 4 framework and pilots done; the main experiment
+  matrix awaits explicit approval. PHASE 5 not approved.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -54,6 +54,15 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
   fail-closed behaviour must exist before any GP experiment. No custom fitness wrapper without a
   separate design review and approval.
 - No remote repository, push or pull request.
+
+### Evaluation rules (PHASE 4)
+
+- Classifier development uses training embeddings only (`vitgp.evaluation`); the evaluation and
+  profiling packages must never reference restricted resources (source-scan test).
+- Nested CV: tune on inner folds drawn from the outer training partition; report only outer
+  scores as estimates. Pilot (`kind: pilot`) results are never research evidence.
+- Main experiments run only from a clean Git tree and only after explicit approval.
+- GP non-finite fitness: fail-closed per `docs/evaluation.md` §9 (design; implementation in PHASE 5).
 
 ### Evaluation protocols (approved after PHASE 2)
 

@@ -139,7 +139,8 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 | FR-D1..FR-D7, FR-D5b | Implemented and tested on synthetic fixtures (PHASE 2); **not yet executed on the official dataset** (no access). |
 | RPR-1 dataset/fold identity | Implemented: archive SHA-256 dataset id, index/fold manifests, external artifact references in runs. |
 | FR-F1..FR-F9 | Implemented and executed on the official dataset (PHASE 3, `docs/features.md`). |
-| FR-M/E/A requirements | Not implemented (PHASES 4–7). |
+| FR-M1, FR-M2, FR-M7–M9, FR-E1–E5, FR-E7, FR-E8 | Implemented for baselines (PHASE 4, `docs/evaluation.md`); main matrix not yet run. |
+| FR-M3–M6 (GP), FR-E6 (final test guard), FR-A | Not implemented (PHASES 5–7). |
 
 ## Revision history
 

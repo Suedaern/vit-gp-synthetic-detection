@@ -1,0 +1,10 @@
+# PROPOSED main search space (PHASE 4 Stage C). Not executed until explicitly approved.
+family: rf
+strategy: grid
+seed_name: main_rf_v1
+fixed:
+  n_estimators: 300
+  max_depth: null
+space:
+  max_features: [sqrt, 0.1]
+  min_samples_leaf: [1, 5]

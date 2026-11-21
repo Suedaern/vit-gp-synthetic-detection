@@ -1,0 +1,9 @@
+# PROPOSED main search space (PHASE 4 Stage C). Not executed until explicitly approved.
+family: linear_svm
+strategy: grid
+seed_name: main_lsvm_v1
+fixed:
+  max_iter: 5000
+  tol: 1.0e-4
+space:
+  C: [0.001, 0.01, 0.1, 1.0, 10.0]

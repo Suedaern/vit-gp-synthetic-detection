@@ -15,19 +15,19 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**PHASE 3 (frozen ViT feature extraction) completed, awaiting review.** Training
-(100,000 × 768) and restricted test (20,000 × 768) embeddings from the pinned
-`google/vit-base-patch16-224` (CLS after the final LayerNorm, FP32, GTX 1650) are extracted and
-verified; Protocol B/C artifacts exist. See [docs/features.md](docs/features.md). No classifier has
-been trained and **no research results exist**.
+**PHASE 4 (baseline evaluation framework) implemented, awaiting review.** Nested CV over the
+frozen training embeddings (Protocols A and C), MLP / Random Forest / Linear SVM baselines,
+profiling and resumable experiment runs exist; Stage B pilots are done (exploratory only). The main
+experiment matrix has **not** been run and requires approval ([docs/evaluation.md](docs/evaluation.md)).
+No test data has been used and **no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Requirements, architecture, protocol, risks | Approved with decisions |
 | 1 | Repository, packaging, configuration, tests, CI | Approved |
 | 2 | Dataset acquisition, validation, audit, folds | Approved (overlap accepted as documented limitation) |
-| 3 | Frozen ViT feature extraction and caching | Completed, awaiting review |
-| 4 | Baselines, cross-validation, metrics, test guard | Not started |
+| 3 | Frozen ViT feature extraction and caching | Approved |
+| 4 | Baselines, cross-validation, metrics, test guard | Framework + pilots done; main matrix awaits approval |
 | 5 | GP, parsimony experiments, complexity analysis | Not started |
 | 6 | Orchestration, profiling, result tracking | Not started |
 | 7 | Statistical analysis, final test, reports | Not started |
@@ -68,6 +68,7 @@ trains models.
 | `vitgp data group-folds` / `protocol-b-mask` | Protocol C folds / restricted Protocol B mask |
 | `vitgp features check` / `download` / `verify-model` / `benchmark` | Environment, pinned checkpoint, representation checks, batch-size benchmark |
 | `vitgp features extract --split train\|test` / `verify` | Resumable embedding extraction and cache verification |
+| `vitgp eval plan` / `run` / `status --experiment FILE` | Nested-CV baseline experiments (resumable, isolated units) |
 
 Exit codes: 0 OK, 1 internal error, 2 usage error, 3 configuration error, 4 other vitgp error
 (integrity, resources, artifacts, refused test access), 5 validation failed, 6 acquisition cannot
@@ -118,6 +119,7 @@ will be raised only after pilot measurements.
 - [Compatibility report](docs/compatibility_report.md)
 - [Dataset engineering](docs/dataset.md)
 - [Feature extraction](docs/features.md)
+- [Baseline evaluation](docs/evaluation.md)
 - [Setup](docs/setup.md)
 
 ## Methodological commitments

@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASES 0-2 approved (2026-11-21). PHASE 3 completed (feature extraction); awaiting
-review. Each phase requires explicit approval.
+Status: PHASES 0-3 approved (2026-11-21). PHASE 4 framework + pilots done; main matrix awaits
+approval. Each phase requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -103,7 +103,11 @@ Protocol C group folds, restricted Protocol B mask (`docs/features.md`).
 
 ---
 
-## PHASE 4 — Baselines, cross-validation, metrics, test guard
+## PHASE 4 — Baselines, cross-validation, metrics, test guard  *(framework + pilots done)*
+
+**Delivered:** `src/vitgp/evaluation/` (metrics, models, search, splits, nested, experiment, worker,
+commands), `src/vitgp/profiling/`, pilot and proposed main configurations, `docs/evaluation.md`.
+The test guard for final evaluation is deferred to PHASE 7 (no test access in PHASE 4).
 
 **Deliverables:** `evaluation.metrics`, `evaluation.cv`, `evaluation.search`, `evaluation.test_guard`, `models` (registry + MLP/RF/linear-SVM pipelines), basic `profiling.timing`/`profiling.memory`; RBF SVM controlled feasibility assessment (and optional Nyström baseline) report; pre-registered search configs committed; CLI `vitgp cv --family mlp|rf|svm`.
 
@@ -197,6 +201,8 @@ Protocol C group folds, restricted Protocol B mask (`docs/features.md`).
 3. DECIDED (no remote repository). Former question: whether to create a remote repository so that CI can actually run.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 4): evaluation framework, pilots and Stage C proposal.
 
 - 2026-11-21 (PHASE 3): PHASE 3 completed; protocols A/B/C added.
 

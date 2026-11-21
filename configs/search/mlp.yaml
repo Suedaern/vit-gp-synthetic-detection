@@ -1,0 +1,15 @@
+# PROPOSED main search space (PHASE 4 Stage C). Not executed until explicitly approved.
+family: mlp
+strategy: grid
+seed_name: main_mlp_v1
+fixed:
+  activation: relu
+  batch_size: 256
+  max_iter: 200
+  early_stopping: true        # internal split from the current training partition only
+  validation_fraction: 0.1
+  n_iter_no_change: 10
+space:
+  hidden_layer_sizes: [[256], [512], [256, 128]]
+  alpha: [1.0e-5, 1.0e-4, 1.0e-3]
+  learning_rate_init: [1.0e-3, 3.0e-4]

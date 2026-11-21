@@ -1,0 +1,16 @@
+# PROPOSED main experiment (PHASE 4 Stage C). Requires explicit approval and a clean Git tree.
+name: main_protocol_A_v1
+kind: main
+description: >-
+  Primary baseline evaluation, Protocol A:
+  nested CV with the five official stratified outer folds
+  and 3 stratified inner folds drawn from each outer
+  training partition; selection by mean inner ROC-AUC; one refit per outer fold.
+protocol: A
+families:
+  linear_svm: {search: configs/search/linear_svm.yaml, n_jobs: 1, blas_threads: 1}
+  mlp: {search: configs/search/mlp.yaml, n_jobs: 1, blas_threads: 4}
+  rf: {search: configs/search/rf.yaml, n_jobs: 4, blas_threads: 1}
+outer_folds: [0, 1, 2, 3, 4]
+inner_folds: 3
+repetitions: [0]
