@@ -496,11 +496,18 @@ def freeze_checks(ctx: Context, scenario_path: Path, cache_id: str) -> list[dict
         return str(ctx.git["commit"])
 
     def artifacts() -> dict[str, str]:
-        did = acq.require_acquisition(ctx.paths).dataset_id
+        record = acq.require_acquisition(ctx.paths)
+        did = record.dataset_id
+        # archive SHA-256/size and presence/size of every extracted file (no image is read)
+        acq.verify_acquisition(ctx.paths, record)
         dataset_dir = ctx.paths.dataset_dir(did)
         cache_dir = ctx.paths.artifacts_dir / "features" / did / cache_id / "train"
         verify_artifact(cache_dir, kind="embeddings_train", dataset_id=did)
-        out = {"embeddings_train": manifest_sha256(cache_dir)}
+        out = {
+            "dataset_id": did,
+            "archive_sha256": record.archive.sha256,
+            "embeddings_train": manifest_sha256(cache_dir),
+        }
         for kind, _ in FOLD_FILES.values():
             verify_artifact(dataset_dir / kind, kind=kind, dataset_id=did)
             out[kind] = manifest_sha256(dataset_dir / kind)

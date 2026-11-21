@@ -421,7 +421,7 @@ def test_freeze_check_and_matrix(project, capsys) -> None:
     ):
         assert checks[name]["ok"], checks[name]
     assert set(checks["artifact_hashes"]["detail"]) == {
-        "embeddings_train", "folds", "group_folds", "index"
+        "dataset_id", "archive_sha256", "embeddings_train", "folds", "group_folds", "index"
     }  # fmt: skip
 
     wrong = _scenario(root, "t_freeze_ledger", exps[:1], ledger_n + 1)
