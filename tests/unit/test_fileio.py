@@ -152,3 +152,38 @@ def test_ensure_dir_rejects_existing_file(tmp_path: Path) -> None:
     blocker.write_text("x", encoding="utf-8")
     with pytest.raises(VitgpError, match="non-directory"):
         ensure_dir(blocker)
+
+
+def test_directory_replace_retries_transient_permission_error(tmp_path: Path, monkeypatch) -> None:
+    """Regression (PHASE 2, real CIFAKE): renaming a freshly extracted directory of
+    120,000 files was denied on Windows (WinError 5) while files were still being scanned."""
+    src = tmp_path / ".staging"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(b"x")
+    real_replace = os.replace
+    attempts = {"n": 0}
+
+    def flaky(a, b):
+        attempts["n"] += 1
+        if attempts["n"] <= 3:
+            raise PermissionError("[WinError 5] Access is denied")
+        return real_replace(a, b)
+
+    monkeypatch.setattr(fileio.os, "replace", flaky)
+    monkeypatch.setattr(fileio.time, "sleep", lambda s: None)
+    fileio.replace_with_retry(src, tmp_path / "final", retries=5, backoff_s=0.0)
+    assert (tmp_path / "final" / "a.jpg").read_bytes() == b"x"
+    assert attempts["n"] == 4
+
+
+def test_directory_replace_gives_up_after_retries(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "src").mkdir()
+
+    def denied(a, b):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(fileio.os, "replace", denied)
+    monkeypatch.setattr(fileio.time, "sleep", lambda s: None)
+    with pytest.raises(PermissionError):
+        fileio.replace_with_retry(tmp_path / "src", tmp_path / "dst", retries=3)
+    assert (tmp_path / "src").is_dir()

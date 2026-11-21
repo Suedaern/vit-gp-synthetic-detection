@@ -45,14 +45,37 @@ def ensure_dir(path: str | Path) -> Path:
 
 
 def _replace(src: str, dst: Path) -> None:
-    for attempt in range(_REPLACE_RETRIES):
+    replace_with_retry(src, dst, retries=_REPLACE_RETRIES, backoff_s=_REPLACE_BACKOFF_S)
+
+
+#: Directory renames after writing many files (e.g. 120,000 extracted images)
+#: can be blocked on Windows for many seconds while antivirus/indexer services
+#: scan the new files; allow a longer total wait (~60 s) than single-file writes.
+DIR_REPLACE_RETRIES = 12 if sys.platform == "win32" else 1
+DIR_REPLACE_BACKOFF_S = 0.1
+_MAX_SINGLE_WAIT_S = 10.0
+
+
+def replace_with_retry(
+    src: str | Path,
+    dst: str | Path,
+    *,
+    retries: int = DIR_REPLACE_RETRIES,
+    backoff_s: float = DIR_REPLACE_BACKOFF_S,
+) -> None:
+    """``os.replace`` that retries transient ``PermissionError`` with exponential backoff.
+
+    Works for files and directories. The destination of a directory rename must
+    not exist. The last ``PermissionError`` is re-raised when retries are exhausted.
+    """
+    for attempt in range(retries):
         try:
             os.replace(src, dst)
             return
         except PermissionError:
-            if attempt == _REPLACE_RETRIES - 1:
+            if attempt == retries - 1:
                 raise
-            time.sleep(_REPLACE_BACKOFF_S * (2**attempt))
+            time.sleep(min(backoff_s * (2**attempt), _MAX_SINGLE_WAIT_S))
 
 
 def atomic_write_bytes(path: str | Path, data: bytes, *, overwrite: bool = True) -> Path:

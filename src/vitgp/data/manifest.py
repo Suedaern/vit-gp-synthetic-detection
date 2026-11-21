@@ -21,7 +21,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from vitgp.errors import DataError, IntegrityError
-from vitgp.utils.fileio import atomic_write_json, ensure_dir
+from vitgp.utils.fileio import atomic_write_json, ensure_dir, replace_with_retry
 from vitgp.utils.hashing import file_digest, sha256_file, verify_file
 
 ARTIFACT_MANIFEST_SCHEMA_VERSION = 1
@@ -90,7 +90,7 @@ def staged_artifact(final_dir: Path) -> Iterator[Path]:
         yield staging
         if not (staging / MANIFEST_NAME).is_file():
             raise DataError(f"internal error: no manifest written for {final_dir.name}")
-        staging.replace(final_dir)
+        replace_with_retry(staging, final_dir)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise

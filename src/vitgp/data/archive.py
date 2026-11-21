@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from vitgp.errors import UnsafeArchiveError
+from vitgp.utils.fileio import replace_with_retry
 from vitgp.utils.hashing import sha256_json
 
 _INVALID_CHARS = re.compile(r'[<>:"|?*\x00-\x1f]')
@@ -183,7 +184,7 @@ def safe_extract_zip(path: str | Path, destination: Path, inspection: ArchiveIns
                     shutil.copyfileobj(source, sink, _COPY_CHUNK)  # CRC checked at EOF
                 if target.stat().st_size != member.size:
                     raise UnsafeArchiveError(f"size mismatch after extracting {name!r}")
-        staging.replace(destination)
+        replace_with_retry(staging, destination)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise

@@ -44,7 +44,7 @@ from vitgp.data.archive import (
 )
 from vitgp.data.layout import DataPaths
 from vitgp.errors import AcquisitionError, IntegrityError
-from vitgp.utils.fileio import atomic_write_json, ensure_dir
+from vitgp.utils.fileio import atomic_write_json, ensure_dir, replace_with_retry
 from vitgp.utils.hashing import sha256_file
 
 ACQUISITION_SCHEMA_VERSION = 1
@@ -253,7 +253,7 @@ def _copy_verified(source: Path, target: Path, expected_sha256: str) -> None:
         shutil.copyfile(source, tmp)
         if sha256_file(tmp) != expected_sha256:
             raise AcquisitionError(f"archive copy does not match the source hash: {source}")
-        tmp.replace(target)
+        replace_with_retry(tmp, target)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
