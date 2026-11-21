@@ -32,7 +32,7 @@ from vitgp.data.manifest import (
     verify_artifact,
     write_manifest,
 )
-from vitgp.data.restricted import ALLOWED_PURPOSES, load_test_index, read_ledger
+from vitgp.data.restricted import RESOURCE_PURPOSES, authorize, load_test_index, read_ledger
 from vitgp.errors import DataError, IntegrityError, TestDataAccessError
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "vitgp"
@@ -189,39 +189,85 @@ def test_approved_purpose_is_logged(tmp_path: Path) -> None:
     index = _index_artifact(tmp_path, train_records(4), [rec(1, "test"), rec(2, "test")])
     ledger = tmp_path / "ledger.jsonl"
     records = load_test_index(
-        index, "d1", purpose="cross_split_integrity", ledger=ledger, project_root=tmp_path
+        index, "d1", purpose="feature_extraction", ledger=ledger, project_root=tmp_path
     )
     assert len(records) == 2
     entries = read_ledger(ledger)
-    assert entries[0]["purpose"] == "cross_split_integrity"
+    assert entries[0]["purpose"] == "feature_extraction"
+    assert entries[0]["resource"] == "test_index"
     assert len(entries[0]["file_sha256"]) == 64
-    assert set(ALLOWED_PURPOSES) == {"cross_split_integrity"}
 
 
-def test_only_guarded_code_reads_the_test_index() -> None:
-    """Source scan: the test index is read only via restricted.load_test_index."""
-    users = sorted(
-        p.relative_to(SRC).as_posix()
-        for p in SRC.rglob("*.py")
-        if "load_test_index(" in p.read_text("utf-8")
-    )
-    assert users == ["data/commands.py", "data/restricted.py"]
-    calls = re.findall(
-        r"load_test_index\((.*?)\)", (SRC / "data/commands.py").read_text("utf-8"), re.S
-    )
-    assert len(calls) == 1
-    assert 'purpose="cross_split_integrity"' in calls[0]
-    # Only the writer (commands, via write_index) and the guarded reader reference the path.
+def test_purpose_policy() -> None:
+    """Approved purposes per resource (PHASE 3). Model development is never a purpose."""
+    assert set(RESOURCE_PURPOSES) == {"test_index", "test_embeddings", "protocol_b_mask"}
+    assert set(RESOURCE_PURPOSES["test_index"]) == {
+        "cross_split_integrity",
+        "feature_extraction",
+        "protocol_b_exclusion_mask",
+    }
+    assert set(RESOURCE_PURPOSES["test_embeddings"]) == {"feature_extraction"}
+    assert RESOURCE_PURPOSES["protocol_b_mask"] == {}  # readable only from final evaluation
+    forbidden = ("train", "tun", "select", "fit", "scal", "pca", "search", "metric")
+    for purposes in RESOURCE_PURPOSES.values():
+        for purpose in purposes:
+            assert not any(word in purpose for word in forbidden), purpose
+
+
+def test_unknown_resource_and_unapproved_resource_purpose(tmp_path: Path) -> None:
+    ledger = tmp_path / "l.jsonl"
+    with pytest.raises(TestDataAccessError, match="unknown"):
+        authorize("labels", "feature_extraction", ledger=ledger, project_root=tmp_path, detail={})
+    with pytest.raises(TestDataAccessError, match="not approved"):
+        authorize(
+            "protocol_b_mask", "feature_extraction", ledger=ledger, project_root=tmp_path, detail={}
+        )
+    with pytest.raises(TestDataAccessError, match="not approved"):
+        authorize(
+            "test_embeddings",
+            "cross_split_integrity",
+            ledger=ledger,
+            project_root=tmp_path,
+            detail={},
+        )
+    assert not ledger.exists()
+
+
+def _calls(source: str, function: str) -> list[str]:
+    return re.findall(rf"{function}\((.*?)\)", source, re.S)
+
+
+def test_only_guarded_code_reads_restricted_resources() -> None:
+    """Source scan: every restricted access uses a literal, approved purpose."""
+    sources = {p.relative_to(SRC).as_posix(): p.read_text("utf-8") for p in SRC.rglob("*.py")}
+    users = sorted(name for name, text in sources.items() if "load_test_index(" in text)
+    assert users == ["data/commands.py", "data/restricted.py", "features/commands.py"]
+    for name in ("data/commands.py", "features/commands.py"):
+        for call in _calls(sources[name], "load_test_index"):
+            purpose = re.search(r'purpose="([a-z_]+)"', call)
+            assert purpose, f"{name}: load_test_index without a literal purpose"
+            assert purpose.group(1) in RESOURCE_PURPOSES["test_index"]
+        for call in _calls(sources[name], "authorize"):
+            match = re.match(r'\s*"([a-z_]+)",\s*"([a-z_]+)"', call)
+            assert match, f"{name}: authorize without literal resource/purpose"
+            assert match.group(2) in RESOURCE_PURPOSES[match.group(1)]
+    # The test index file is read (read_index_csv) only inside restricted.py, after the check.
     referencing = sorted(
-        p.relative_to(SRC).as_posix()
-        for p in SRC.rglob("*.py")
-        if "TEST_INDEX_RELPATH" in p.read_text("utf-8") and p.name != "index.py"
+        name
+        for name, text in sources.items()
+        if "TEST_INDEX_RELPATH" in text and name != "data/index.py"
     )
     assert referencing == ["data/commands.py", "data/restricted.py"]
-    assert "read_index_csv" not in (SRC / "data/commands.py").read_text("utf-8")
-    restricted = (SRC / "data/restricted.py").read_text("utf-8")
-    body = restricted[restricted.index("def load_test_index") :]
-    assert body.index("if purpose not in ALLOWED_PURPOSES") < body.index("read_index_csv(path)")
+    assert "read_index_csv" not in sources["data/commands.py"]
+    assert "read_index_csv" not in sources["features/commands.py"]
+    body = sources["data/restricted.py"]
+    body = body[body.index("def load_test_index") :]
+    assert body.index('if purpose not in RESOURCE_PURPOSES["test_index"]') < body.index(
+        "read_index_csv(path)"
+    )
+    # Protocol B mask is opened only through the guarded loader.
+    mask_users = sorted(name for name, text in sources.items() if "exclusion_mask.csv" in text)
+    assert mask_users == ["data/protocol_b.py"]
 
 
 # ---------------------------------------------------------------------- folds
