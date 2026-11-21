@@ -1,6 +1,10 @@
 # Implementation Roadmap
 
-Status: PHASE 0 complete pending approval. Each phase requires explicit approval before it starts.
+Status: PHASE 0 approved with decisions (2026-11-21). PHASE 1 implemented and awaiting review.
+PHASE 2 not started. Each phase requires explicit approval before it starts.
+
+Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
+research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
 
 ## Phase dependency graph
 
@@ -29,20 +33,20 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 - [x] All six documents and README exist and cover the requested sections.
 - [x] Hardware inspected and documented; assumptions and verification steps listed.
 - [x] No dataset, weights, training or experiments; no code placeholders.
-- [ ] Open decisions (below) answered or explicitly deferred by the research team.
+- [x] Open decisions answered by the project owner (2026-11-21): checkpoint, SVM strategy, GP fitness/function set, selection metric, budget categories, dataset acquisition.
 
 ---
 
-## PHASE 1 — Repository, packaging, configuration, tooling, CI
+## PHASE 1 — Repository, packaging, configuration, tooling, CI  *(implemented, awaiting review)*
 
-**Deliverables:**
-- `git init`, `.gitignore` (data/, artifacts/, .venv/, caches, `*.npy`, `*.pkl`), `.gitattributes` (line endings).
-- `pyproject.toml` (Python `>=3.12,<3.13` initially), dependency groups: core, `extract` (torch, transformers), `dev`; `requirements-lock.txt`.
-- `src/vitgp/` skeleton with **implemented** foundation modules only: `config` (pydantic schemas + YAML loader + config hash), `utils.seeding`, `utils.hashing`, `utils.io` (atomic writes), `utils.paths`, `utils.logging`, `profiling.environment` (environment snapshot), `tracking.run` (run directory, manifest, status lifecycle).
-- `cli.py` with `vitgp env` (print environment report) and `vitgp config validate`.
-- Compatibility smoke test: gplearn `SymbolicClassifier` fit/predict on toy data with the pinned scikit-learn; determinism test (same seed → same program).
-- Ruff config, pytest config, GitHub Actions CI (Ubuntu + Windows, Python 3.12; lint + unit + smoke; no dataset, no GPU, CPU torch not installed in CI unless needed).
-- `docs/setup.md` (venv creation, CPU vs CUDA torch installation on Windows/Linux).
+**Delivered:**
+- Git repository (local only), `.gitignore`, `.gitattributes` (LF normalisation).
+- `pyproject.toml` (Python `>=3.12,<3.13`; core + `dev` extras; torch/transformers deferred to PHASE 3); `requirements/constraints-py312.txt` (tested exact versions).
+- `src/vitgp/`: `config` (Pydantic schema, safe YAML loader with duplicate-key rejection, deterministic hash, path resolution), `utils.seeding`, `utils.hashing`, `utils.fileio` (atomic writes), `utils.log`, `utils.git`, `utils.environment`, `utils.resources`, `tracking` (manifest schema, `RunTracker`, integrity verification, stale-run reconciliation), `gp.inspect` (pulled forward from PHASE 5 because the compatibility gate needs program complexity extraction), `errors`, `cli`.
+- CLI: `vitgp --help`, `vitgp env`, `vitgp config validate`.
+- gplearn compatibility gate (`tests/smoke/test_gplearn_compat.py`) and `docs/compatibility_report.md`.
+- Ruff + pytest + coverage configuration; GitHub Actions workflow (Ubuntu + Windows, Python 3.12).
+- `docs/setup.md`, `AGENTS.md` (+ `CLAUDE.md` pointer).
 
 **Acceptance criteria:**
 - `pip install -e .[dev]` works on Windows from a clean venv; `ruff check` and `ruff format --check` pass; `pytest` passes locally and in CI.
@@ -56,15 +60,16 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 
 ## PHASE 2 — Dataset acquisition, validation, splits
 
-**Deliverables:** `data.acquire` (Kaggle API optional + manual placement verification), `data.validate`, `data.index`, `data.duplicates`, `data.folds`; CLI `vitgp data verify|index|folds`; `docs/dataset.md` with the **observed** structure and statistics.
+**Deliverables:** `data.acquire` (official Kaggle dataset `birdy654/cifake-real-and-ai-generated-synthetic-images` via Kaggle API, manual download fallback, dataset version + archive SHA-256 recorded, credentials never stored), `data.validate` (mechanical split-integrity checks), `data.index`, `data.audit` (training-only exploratory audit: exact/near-duplicates, dimensions, formats, compression characteristics, colour/intensity statistics, corrupt files), `data.integrity` (predefined count-only train↔test duplicate check), `data.folds`; CLI `vitgp data acquire|verify|index|audit|folds`; `docs/dataset.md` with the **observed** structure and statistics.
 
 **Acceptance criteria:**
 - Actual counts per split × class, image size/mode/format reported; mismatches with expectations abort.
 - Label mapping explicit (FAKE = 1); index has unique `image_id`s; index hash recorded.
 - Folds: 5 folds, stratified (class ratio per fold within ±1 image of exact), train rows only, deterministic for a given seed, persisted with hash.
-- Duplicate report (within train, train↔test) and per-class file statistics produced.
+- Training-only audit report and count-only cross-split integrity report produced; no duplicate removed from the benchmark; no test statistics computed beyond the integrity counts.
+- No credentials appear in any file, manifest or log (tested).
 
-**Required tests:** synthetic image tree fixture (generated in tests) for validation pass/fail cases, corrupt file detection, label mapping independence from folder order, fold stratification/disjointness/coverage/determinism, test rows never in folds, duplicate detection on planted duplicates.
+**Required tests:** synthetic image tree fixture (generated in tests) for validation pass/fail cases, corrupt file detection, label mapping independence from folder order, fold stratification/disjointness/coverage/determinism, test rows never in folds, duplicate detection on planted duplicates, archive checksum verification, credential redaction, acquisition without network (mocked API / manual path).
 
 **Bottleneck:** hashing and decoding 120k small images — minutes.
 
@@ -89,14 +94,14 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 
 ## PHASE 4 — Baselines, cross-validation, metrics, test guard
 
-**Deliverables:** `evaluation.metrics`, `evaluation.cv`, `evaluation.search`, `evaluation.test_guard`, `models` (registry + MLP/RF/SVM pipelines), basic `profiling.timing`/`profiling.memory`; SVM feasibility pilot report; pre-registered search configs committed; CLI `vitgp cv --family mlp|rf|svm`.
+**Deliverables:** `evaluation.metrics`, `evaluation.cv`, `evaluation.search`, `evaluation.test_guard`, `models` (registry + MLP/RF/linear-SVM pipelines), basic `profiling.timing`/`profiling.memory`; RBF SVM controlled feasibility assessment (and optional Nyström baseline) report; pre-registered search configs committed; CLI `vitgp cv --family mlp|rf|svm`.
 
 **Acceptance criteria:**
 - Metrics match scikit-learn reference values on fixed inputs; positive class = FAKE.
 - Pipelines fit preprocessing on training partitions only (leakage test passes).
 - All families use the same fold hash and cache id (verified in manifests).
 - Test guard blocks access without unlock; ledger written; no other module references test paths.
-- SVM option (full / subsample / linear / Nyström) chosen from pilot data and recorded in `docs/deviations.md`.
+- Linear SVM (full data) implemented as the primary SVM baseline with ROC-AUC from the decision function; RBF feasibility measured; any optional nonlinear SVM variant labelled with its training-set size.
 - CV runs for all baselines complete with per-fold metrics, timings, memory, OOF predictions.
 
 **Required tests:** metric unit tests (including degenerate cases), leakage sentinel transformer, CV runner on synthetic data, search selection logic and tie-breaking, test-guard refusal paths, timing/memory monitor sanity tests.
@@ -107,14 +112,14 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 
 ## PHASE 5 — GP classifier, parsimony experiments, complexity analysis
 
-**Deliverables:** `models.gp` pipeline, `gp.complexity`, `gp.expression`, `gp.history`; `docs/gp_implementation_notes.md` (verified fitness/parsimony behaviour of the installed gplearn); structural pilot report; pre-registered parsimony grid and seeds; CLI `vitgp gp-sweep`.
+**Deliverables:** `models.gp` pipeline, `gp.expression`, `gp.history` (complexity extraction already exists in `gp.inspect`); smoke tests on small real data; computational feasibility pilots (runtime, memory, bloat, scaling per parsimony arm); frozen main experiment matrix, budget and stopping criteria; CLI `vitgp gp-sweep`.
 
 **Acceptance criteria:**
-- Fitness and parsimony behaviour documented from the installed source and confirmed by tests (e.g., penalised vs. raw fitness, final selection rule, `'auto'` formula).
-- Complexity metrics correct on hand-constructed programs.
-- Same seed → identical program and metrics; `n_jobs` 1 vs N identical; warm-start equivalence verified or its absence documented.
-- Pilot measures runtime and memory per run for each parsimony arm; full design (≥ 5 seeds × all parsimony values × 5 folds) is feasible within the agreed budget, or a documented reduction is approved.
-- Per-generation history and final expressions saved for every run.
+- Fitness/parsimony semantics already verified in PHASE 1 (`docs/compatibility_report.md`) remain valid (smoke suite green).
+- Non-finite raw fitness is detected and recorded per generation and for the final program.
+- Raw fitness, parsimony-adjusted fitness, final selection criterion and external CV ROC-AUC are stored separately.
+- Pilots measure runtime, peak memory, program bloat and scaling; the main matrix (target ≥ 5 seeds × parsimony arms × 5 folds) is frozen in Git before main runs, or a justified reduction is approved.
+- Per-generation history and final expressions saved for every run; generation-level checkpointing via `warm_start`.
 
 **Required tests:** complexity on known trees (node count, depth, distinct features), expression export round-trip, determinism, parsimony = 0 reference runs, history extraction, tiny end-to-end GP CV on synthetic data.
 
@@ -158,15 +163,26 @@ P5 depends on P4 because it reuses the CV runner, metrics, tracking and test gua
 | ViT extraction | ~0.5–2 h GPU; several h CPU | 17.6 GFLOPs/image | one-time, resumable |
 | MLP CV search | ~1–5 h | 18 configs × 5 folds on CPU | early stopping |
 | RF CV search | ~1–6 h | 16 configs × 5 folds, deep trees | depth/leaf limits |
-| SVM CV search | hours to days | kernel SVM scaling | pilot + documented option |
-| GP parsimony sweep | tens of hours to days | 150+ runs, bloat at low parsimony | pilot, parallelism, budgets, checkpointing |
+| Linear SVM CV search | minutes to ~1 h (estimate) | liblinear on 80k × 768 | small C grid |
+| RBF SVM feasibility assessment | bounded by design (subsamples) | kernel SVM scaling | controlled pilot only |
+| GP parsimony sweep | tens of hours to days (unmeasured) | matrix size (not yet fixed), bloat at low parsimony | pilots first, parallelism, budgets, checkpointing |
 | Final refits + test | similar to one CV fold per run × seeds | GP and SVM | — |
 
-## Open decisions for the research team (before or during PHASE 1–3)
+## Decisions taken (2026-11-21)
 
-1. Primary ViT checkpoint: `google/vit-base-patch16-224` (recommended) vs. `-in21k`.
-2. SVM strategy if exact RBF SVC is infeasible (full / subsample / linear / Nyström).
-3. Primary selection metric (ROC-AUC recommended) and GP function set.
-4. Number of GP seeds (5 minimum, 10 if feasible) and total compute budget (wall-clock days acceptable).
-5. Dataset acquisition route (Kaggle API credentials vs. manual download).
-6. Package name (`vitgp` proposed) and whether CI uses GitHub Actions.
+1. ViT checkpoint: `google/vit-base-patch16-224`.
+2. SVM: linear SVM primary (full data); RBF feasibility assessment; optional Nyström.
+3. Selection metric: CV ROC-AUC; GP fitness: log loss; function set `add, sub, mul, div, abs, neg`.
+4. Budget: 5-fold CV, ≥ 5 GP seeds target; smoke → pilots → frozen main matrix; reductions need approval.
+5. Dataset: official Kaggle CIFAKE via Kaggle API with manual fallback.
+6. Package name `vitgp`; CI via GitHub Actions (workflow present; not executed remotely).
+
+## Open questions
+
+1. Whether `parsimony_coefficient='auto'` should be included as an extra arm despite the observed behaviour for minimised metrics (`compatibility_report.md` §4.4). Default: excluded.
+2. Mitigation of the NaN-selection hazard (`compatibility_report.md` §4.10): monitoring only (default) or a custom fitness wrapper (method change).
+3. Whether to create a remote repository so that CI can actually run.
+
+## Revision history
+
+- 2026-11-21: Decisions recorded; PHASE 1 marked implemented; PHASES 2, 4, 5 updated to the approved methodology (Kaggle acquisition, audit split, linear SVM, experiment categories, NaN monitoring).

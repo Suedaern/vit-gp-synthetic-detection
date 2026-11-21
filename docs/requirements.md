@@ -2,7 +2,9 @@
 
 Project: **Evolutionary Symbolic Classification of Vision Transformer Embeddings for Synthetic Image Detection: Accuracy–Complexity Trade-offs**
 
-Status: PHASE 0 (planning). Nothing in this document is implemented yet.
+Status: PHASE 0 approved with decisions (2026-11-21). PHASE 1 infrastructure implemented
+(configuration, seeding, hashing, atomic I/O, logging, environment report, run tracking, CLI).
+Requirements of later phases are not implemented yet.
 
 Requirement IDs are stable and are referenced by `implementation_roadmap.md` acceptance criteria.
 Priority: **M** = mandatory, **S** = should, **C** = could.
@@ -23,6 +25,10 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 | RR-8 | No experimental result, table, plot or numerical conclusion may be fabricated or hand-edited. Every reported number must trace back to a stored run artifact. | M |
 | RR-9 | Computational cost (training time, inference time, memory) must be reported per model family together with the hardware/software conditions under which it was measured. | M |
 | RR-10 | Any deviation from this protocol (e.g. subsampling for SVM feasibility) must be documented in a deviations log (`docs/deviations.md`, created when first needed) with justification. | M |
+| RR-11 | Experiments are organised into three categories: **smoke tests** (correctness, tiny), **computational feasibility pilots** (measure runtime, memory, bloat, scaling), and **main research experiments**. The main experiment matrix, resource budget, search spaces and stopping criteria are frozen in Git before main experiments begin; they are never defined using official test results. | M |
+| RR-12 | Any reduction of the originally planned scope (folds, seeds, parsimony arms, data size) must be justified with pilot measurements and explicitly approved. No fixed total number of GP runs is committed before pilots. | M |
+| RR-13 | Raw evolutionary fitness, parsimony-adjusted fitness, the final-individual selection rule, and external CV ROC-AUC are distinct quantities and must be reported and named separately. | M |
+| RR-14 | Symbolic inspectability (expression size, depth, feature count) must not be presented as semantic or causal interpretability. | M |
 
 ## 2. Functional requirements
 
@@ -30,11 +36,12 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-D1 | Provide a configurable acquisition procedure for CIFAKE (Kaggle API or manual download into a configured directory). No silent substitution with another dataset. | M |
+| FR-D1 | Acquire the official CIFAKE Kaggle dataset (`birdy654/cifake-real-and-ai-generated-synthetic-images`) via the Kaggle API, with manual download as a fallback, into a configurable project-relative directory. Record the dataset version and the archive SHA-256. Kaggle credentials are never stored in Git, configuration (including examples), manifests or logs. No silent substitution with another dataset. | M |
 | FR-D2 | Verify the actual on-disk structure: split folders, class folders, file counts per split × class, image dimensions, colour mode and file format. Fail loudly on mismatch with configured expectations (expected: 50,000/50,000 train, 10,000/10,000 test, 32×32 RGB). | M |
 | FR-D3 | Define the label mapping explicitly in configuration (`FAKE = 1` as the positive/detection class, `REAL = 0`), independent of filesystem sort order. | M |
 | FR-D4 | Build a dataset index (one row per image): stable `image_id`, relative path, split, label, file SHA-256, decoded-pixel hash, width, height, mode. | M |
-| FR-D5 | Detect exact duplicates within the training split and between train and test (by decoded-pixel hash) and report counts. Near-duplicate detection (perceptual hash) is optional. | S |
+| FR-D5 | **Training-only dataset audit**: exact and near-duplicates, image dimensions, file formats, compression-related characteristics, basic colour/intensity statistics, corrupted files. Mechanical integrity checks are kept separate from exploratory analysis. Duplicates are reported, never silently removed from the primary benchmark; any sensitivity analysis is proposed separately. | M |
+| FR-D5b | **Cross-split integrity check** (train ↔ test duplicates) follows a predefined, integrity-only procedure that reports counts only and exposes no test-derived patterns usable for optimisation. | M |
 | FR-D6 | Generate stratified 5-fold assignments **once** over the official training split, persist them (`image_id → fold`), and record their hash. All model families must load this same file. | M |
 | FR-D7 | Detect corrupted / unreadable images and report them; the policy (exclude + log vs. abort) is configurable, default abort. | M |
 
@@ -42,7 +49,7 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-F1 | Extract embeddings with a frozen, pretrained ViT-Base/16 checkpoint pinned by identifier **and** immutable revision (commit hash). | M |
+| FR-F1 | Extract embeddings with the frozen, pretrained checkpoint `google/vit-base-patch16-224`, pinned by an immutable revision (commit hash) before extraction. Neither the classification head nor the pooler output is used. No additional checkpoints in the primary experiment. | M |
 | FR-F2 | Use the checkpoint's own preprocessing (resize, rescale, normalisation), verified programmatically against the checkpoint's processor config. | M |
 | FR-F3 | Produce exactly one 768-dimensional vector per image; the representation (e.g. final-layer-normalised CLS token) is configured and documented. Shape is asserted. | M |
 | FR-F4 | Inference in `eval()` mode under `torch.inference_mode()`; no parameter receives gradients; parameter checksum before and after extraction must match. | M |
@@ -58,11 +65,12 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 |---|---|---|
 | FR-M1 | Implement four model families behind a common interface: GP (`gplearn.genetic.SymbolicClassifier`, subject to compatibility verification), MLP, Random Forest, SVM. | M |
 | FR-M2 | Each model is an sklearn-compatible `Pipeline` (preprocessing + estimator) so that all learned preprocessing is fit inside the training partition only. | M |
-| FR-M3 | GP must expose configuration for population size, generations, tournament size, function set, crossover/mutation probabilities, seed and parsimony coefficient. | M |
+| FR-M3 | GP must expose configuration for population size, generations, tournament size, function set, crossover/mutation probabilities, seed and parsimony coefficient. Evolutionary fitness: binary log loss (the only metric gplearn's classifier supports, verified). Initial function set: `("add","sub","mul","div","abs","neg")`; additional operators require documented justification. | M |
 | FR-M4 | GP must record per-generation progress (average/best length, average/best raw fitness, OOB fitness when applicable, generation time). | M |
 | FR-M5 | GP must export the final expression (string form, serialised tree, and an optional SymPy-simplified display form). | M |
-| FR-M6 | GP complexity metrics: node count, depth, number of distinct embedding dimensions used, list of those dimensions. | M |
-| FR-M7 | SVM must use feature scaling and configurable kernel and regularisation. | M |
+| FR-M6 | GP complexity metrics: node count, depth, number of distinct embedding dimensions used, list of those dimensions. GP configurations are compared by GP-specific Pareto analysis. | M |
+| FR-M6b | Cross-family comparison uses only commensurable quantities: predictive performance, training time, inference latency, inference throughput, peak memory, serialised model size. GP node count is never equated with MLP parameters, SVM support vectors or RF node counts. | M |
+| FR-M7 | Primary SVM baseline: a **linear SVM** (`LinearSVC` or another justified linear implementation) with feature scaling, configurable regularisation, trained on full training partitions; ROC-AUC from the decision function without probability calibration. RBF SVM is a controlled feasibility assessment in PHASE 4; Nyström approximation + linear classifier is an optional nonlinear baseline. Models trained on different amounts of data are clearly distinguished in all reports. | M |
 | FR-M8 | MLP must use an internal validation split (carved from the training partition) for early stopping. | M |
 | FR-M9 | Every model must provide a continuous score for ROC-AUC (probability or decision function) and hard predictions at a fixed, documented threshold. | M |
 
@@ -70,7 +78,7 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-E1 | Metrics: accuracy, precision, recall, F1 (positive class = FAKE), ROC-AUC; plus confusion-matrix counts. Single implementation shared by all models. | M |
+| FR-E1 | Metrics: ROC-AUC (primary CV model-selection metric), F1, accuracy, precision, recall (positive class = FAKE), and confusion matrix. Single implementation shared by all models. | M |
 | FR-E2 | Stratified 5-fold CV using the persisted fold file. | M |
 | FR-E3 | Configurable hyperparameter search (grid or seeded random search) with a declared budget per model family. | M |
 | FR-E4 | Separate timing of: feature extraction, classifier training, classifier inference. | M |
@@ -119,3 +127,17 @@ Priority: **M** = mandatory, **S** = should, **C** = could.
 | RPR-5 | Re-running a completed run with the same configuration, code and environment reproduces identical metrics on CPU (bit-identical where the libraries permit; otherwise within a documented tolerance). | M |
 | RPR-6 | Final test evaluation is executed only from a clean Git working tree whose configuration has been committed before the test unlock. | M |
 | RPR-7 | A reproduction guide (`docs/reproduction.md`, PHASE 7) lists the exact commands from raw data to final figures. | M |
+| RPR-8 | Bitwise reproducibility is claimed only where demonstrated (same machine, same environment). Cross-platform or cross-version equality is not promised. | M |
+
+## 5. Implementation status (PHASE 1)
+
+| Requirement | Status |
+|---|---|
+| NFR-1..NFR-8, NFR-10, NFR-11 | Implemented and tested (package, config, logging, exceptions, Ruff/Pytest/CI config, `.gitignore`, resource limits). |
+| RPR-2 (seed scheme), RPR-3 (hash utilities), RPR-4 (constraints file + environment snapshot) | Implemented and tested. |
+| RPR-1 (run provenance) | `RunTracker` records the PHASE 1 fields; dataset, fold, checkpoint and cache identities are added in PHASES 2–3. |
+| All FR-D/F/M/E/A requirements | Not implemented (PHASES 2–7). |
+
+## Revision history
+
+- 2026-11-21: PHASE 0 approval decisions incorporated (checkpoint, linear SVM primary, log-loss fitness, function set, ROC-AUC selection, experiment categories, Kaggle acquisition, training-only audit, complexity interpretation). Added RR-11..14, FR-D5b, FR-M6b, RPR-8.

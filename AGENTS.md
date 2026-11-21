@@ -1,0 +1,101 @@
+# AGENTS.md — Project Rules
+
+Binding rules for anyone (human or AI agent) working in this repository.
+
+Project: *Evolutionary Symbolic Classification of Vision Transformer Embeddings for Synthetic
+Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`src/vitgp`).
+
+## 1. Phase boundaries (most important rule)
+
+- Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
+- **Never start the next phase without explicit approval from the project owner.** Finishing a
+  phase means stopping and reporting, not continuing.
+- Current status: PHASE 0 approved (conditionally). PHASE 1 delivered and awaiting review.
+  PHASE 2 not approved.
+- Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
+  and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
+- Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
+  must not appear complete.
+
+## 2. Research integrity
+
+- **Official CIFAKE test split:** isolated until final evaluation. Never use it for tuning, feature
+  selection, model selection, exploratory analysis, or defining budgets or stopping criteria.
+- Stratified 5-fold CV only within the official training split; identical fold assignments for
+  all model families; learned preprocessing fit only on training partitions.
+- Never fabricate, hand-edit or "estimate" results, tables or plots. Every reported number must
+  trace back to a stored run.
+- Do not assume GP outperforms baselines. Report null and negative findings.
+- Experiment categories: **smoke tests → feasibility pilots → main experiments**. The main experiment
+  matrix, budgets, search spaces and stopping criteria are frozen (committed) before main
+  experiments start. Any scope reduction must be justified and approved.
+- Methodological deviations go in `docs/deviations.md` (create it when first needed).
+- Do not silently change the methodology, swap the SVM implementation, subsample training data,
+  remove duplicates from the benchmark, or add ViT checkpoints or GP operators.
+- Keep distinct: raw evolutionary fitness, parsimony-adjusted fitness, the final-individual selection
+  rule, and external CV ROC-AUC (`docs/compatibility_report.md` §4.7).
+- Symbolic *inspectability* is not semantic or causal *interpretability*. Never equate GP node count
+  with MLP parameters, SVM support vectors or RF node counts.
+
+## 3. Approved technical decisions (see docs/technical_decisions.md)
+
+- Python 3.12, project-local `.venv`, never global installs.
+- ViT: `google/vit-base-patch16-224`, revision pinned before extraction; final normalised CLS token
+  (768-d); no pooler, no classification head; frozen; eval mode; no gradients.
+- GP: `gplearn==0.4.3` `SymbolicClassifier`; fitness = log loss; function set
+  `("add","sub","mul","div","abs","neg")`; `n_jobs=1` is the reproducibility reference.
+- Primary model-selection metric: CV ROC-AUC. Also report F1, accuracy, precision, recall and the
+  confusion matrix.
+- SVM: linear SVM (full data) is primary; RBF feasibility and Nyström are optional PHASE 4 studies.
+- Dataset: official Kaggle CIFAKE (`birdy654/cifake-real-and-ai-generated-synthetic-images`).
+
+## 4. What must not happen without approval
+
+- Downloading CIFAKE (PHASE 2 only) or pretrained weights (PHASE 3 only).
+- Training models or running expensive experiments outside the approved phase.
+- Modifying third-party library source, or migrating from gplearn (e.g. to DEAP).
+- Creating a Git remote, pushing, opening pull requests, or merging.
+- Adding cloud services, web interfaces, databases or heavyweight infrastructure.
+
+## 5. Engineering rules
+
+- `src/` layout, type hints on public functions, explicit domain exceptions (`vitgp.errors`),
+  no bare `except`, no silently swallowed errors.
+- Configuration: `configs/*.yaml` validated by Pydantic (`extra="forbid"`, strict). Paths are
+  project-relative POSIX strings; no machine-specific absolute paths in committed files.
+- **No credentials** in Git, configs, examples, manifests or logs (Kaggle keys, tokens). Environment
+  reports use an allow-list of variables.
+- Randomness: derive every seed with `vitgp.utils.seeding.derive_seed(master_seed, *names)`
+  (scheme `vitgp-seedseq-v1`). Never use unseeded randomness.
+- Write files with `vitgp.utils.fileio.atomic_write_*`. Track runs with `vitgp.tracking.RunTracker`;
+  never overwrite completed run artifacts.
+- Resources: conservative defaults (`n_jobs=1`, `blas_threads=1`). Never use all cores automatically.
+  Raise limits only from measured usage. Avoid nested parallelism.
+- Large artifacts (data, weights, embeddings, models, results) are never committed (`.gitignore`).
+
+## 6. Tests and quality gates (all must pass before committing)
+
+```bash
+python -m pip check
+ruff check .
+ruff format --check .
+python -m pytest --cov --cov-report=term-missing     # coverage must stay >= 90 %
+```
+
+- Tests use temporary directories and synthetic data only. No dataset, weights, GPU or network.
+- New functionality needs unit tests, including failure paths. Bugs need regression tests.
+- Any change to numpy / scikit-learn / joblib / gplearn requires `pytest -m smoke` and an updated
+  `docs/compatibility_report.md`.
+- Never claim CI passed unless the workflow actually ran remotely.
+
+## 7. Git
+
+- Local commits only, with clear messages (`type: summary`, e.g. `feat:`, `fix:`, `docs:`,
+  `test:`, `build:`, `ci:`).
+- Do not rewrite published history. Do not commit `.venv/`, data or artifacts.
+
+## 8. Key documents
+
+`docs/requirements.md`, `docs/architecture.md`, `docs/experiment_protocol.md`,
+`docs/technical_decisions.md`, `docs/risk_analysis.md`, `docs/implementation_roadmap.md`,
+`docs/compatibility_report.md`, `docs/setup.md`. Keep them consistent with the code.

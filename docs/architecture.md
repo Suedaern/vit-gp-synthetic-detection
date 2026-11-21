@@ -1,6 +1,44 @@
 # Architecture
 
-Status: PHASE 0 (planning). This document describes the **target** architecture. Nothing is implemented yet.
+Status: PHASE 0 approved with decisions (2026-11-21). This document describes the **target**
+architecture. PHASE 1 implemented the infrastructure part (§0); everything else is planned.
+
+## 0. Implemented in PHASE 1
+
+```
+evrimsel/
+├── pyproject.toml                    # metadata, deps (core/dev), ruff/pytest/coverage config
+├── requirements/constraints-py312.txt  # exact tested versions (pip -c)
+├── configs/default.yaml              # version-controlled project configuration
+├── .github/workflows/ci.yml          # Ubuntu + Windows, Python 3.12
+├── AGENTS.md, CLAUDE.md, README.md
+├── src/vitgp/
+│   ├── __init__.py, __main__.py, py.typed
+│   ├── cli.py                        # vitgp env | config validate
+│   ├── errors.py                     # VitgpError, ConfigError, IntegrityError, RunStateError, ResourceError
+│   ├── config/{schema,loader}.py     # Pydantic schema, safe YAML, hash, path resolution
+│   ├── utils/seeding.py              # vitgp-seedseq-v1 name-based seeds
+│   ├── utils/hashing.py              # streaming SHA-256, canonical JSON, verify_file
+│   ├── utils/fileio.py               # atomic writes, ensure_dir
+│   ├── utils/log.py                  # console + JSON-lines logging
+│   ├── utils/git.py                  # commit, branch, dirty flag
+│   ├── utils/environment.py          # hardware/software report (allow-listed env vars)
+│   ├── utils/resources.py            # thread caps, core checks, memory guard
+│   ├── tracking/{manifest,run}.py    # RunManifest, RunTracker, verify, reconcile
+│   └── gp/inspect.py                 # gplearn program complexity (needed by the PHASE 1 gate)
+└── tests/{unit,integration,smoke}/
+```
+
+Deviations from the proposal below, decided during PHASE 1:
+- `utils.io` → `utils/fileio.py`; `utils.logging` → `utils/log.py` (avoids shadowing the stdlib name).
+- `profiling.environment` → `utils/environment.py`. `profiling/` (timing, memory) is created when
+  it is first needed (PHASE 4), not as an empty package.
+- `utils.paths` merged into `config.loader` (`resolve_paths`, `find_project_root`).
+- `requirements-lock.txt` → `requirements/constraints-py312.txt`; one default config file
+  `configs/default.yaml` instead of many files (further config files are added by the phases that use them).
+- Run directory: a single `manifest.json` (config, status, metrics, artifacts, error, provenance)
+  plus `log.jsonl` replaces separate `config.resolved.yaml` / `status.json` / `metrics.json` files.
+- `gp.complexity` is implemented early as `gp/inspect.py`.
 
 ## 1. Design principles
 
@@ -60,7 +98,8 @@ evrimsel/                         # repository root
     └── reports/                  # figures and tables for the paper
 ```
 
-The package name `vitgp` is a proposal and can be changed in PHASE 1.
+The package name `vitgp` was confirmed in PHASE 1. `data.duplicates` is split in PHASE 2 into a
+training-only audit (`data.audit`) and a count-only cross-split integrity check (`data.integrity`).
 
 ## 3. Components and responsibilities
 
@@ -73,13 +112,14 @@ The package name `vitgp` is a proposal and can be changed in PHASE 1.
 | `data.acquire` | Download via Kaggle API **or** verify a manually placed copy; never substitutes a dataset. | `data/raw/cifake/` |
 | `data.validate` | Check folder structure, counts, image size/mode/format, corrupt files, against config expectations. | validation report (JSON) |
 | `data.index` | Build the dataset index with stable `image_id`s and hashes. | `index.parquet` + hash |
-| `data.duplicates` | Exact duplicate detection within train and train↔test. | duplicate report |
+| `data.audit` | Training-only exploratory audit: exact/near-duplicates, dimensions, formats, compression characteristics, colour/intensity statistics. | audit report |
+| `data.integrity` | Predefined, count-only train↔test duplicate check (no test statistics exposed). | integrity report |
 | `data.folds` | Stratified 5-fold assignment over the training split only. | `folds.parquet` + hash |
 | `features.vit` | Load the pinned checkpoint and its processor; verify output dims and representation. | model handle |
 | `features.extract` | Batched, sharded, resumable inference; separate train and test outputs. | shards → consolidated arrays |
 | `features.cache` | Manifest writing, integrity verification, aligned loading (`EmbeddingSet`). | `EmbeddingSet` |
-| `models.registry` | Map family name → pipeline builder; build `Pipeline(scaler?, estimator)` from config + seed. | sklearn `Pipeline` |
-| `gp.complexity` | Node count, depth, distinct features, feature list from a gplearn `_Program`. | `ComplexityReport` |
+| `models.registry` | Map family name → pipeline builder; build `Pipeline(scaler?, estimator)` from config + seed. SVM family = `LinearSVC` (primary); RBF/Nyström only as labelled optional variants. | sklearn `Pipeline` |
+| `gp.inspect` *(implemented)* | Node count, depth, distinct features, feature list from a gplearn program (private-API access isolated here). | `ProgramComplexity` |
 | `gp.expression` | String/serialised export; optional SymPy simplification for display only. | expression artifacts |
 | `gp.history` | Per-generation statistics from `run_details_` (and warm-start checkpoints). | `history.parquet` |
 | `evaluation.metrics` | One shared implementation of all metrics. | `MetricReport` |
@@ -93,7 +133,41 @@ The package name `vitgp` is a proposal and can be changed in PHASE 1.
 
 ## 4. Component interfaces (target signatures)
 
-These signatures are design intents for PHASES 1–7; names may be refined during implementation.
+These signatures are design intents for PHASES 2–7; names may be refined during implementation.
+The PHASE 1 interfaces as actually implemented are:
+
+```python
+# vitgp.config
+def load_config(path: str | Path) -> ProjectConfig: ...                  # raises ConfigError
+def config_hash(config: ProjectConfig) -> str: ...                       # SHA-256, excludes `logging`
+def resolve_paths(config: ProjectConfig, project_root: str | Path) -> ResolvedPaths: ...
+def find_project_root(start: str | Path | None = None) -> Path | None: ...
+
+# vitgp.utils.seeding  (scheme "vitgp-seedseq-v1")
+def derive_seed(master_seed: int, *keys: str | int) -> int: ...          # [0, 2**32-1]
+def derive_rng(master_seed: int, *keys: str | int) -> np.random.Generator: ...
+def seed_global_rngs(seed: int) -> dict[str, bool]: ...
+
+# vitgp.utils.hashing / fileio
+def sha256_file(path, chunk_size=1 << 20) -> str: ...
+def sha256_json(obj) -> str: ...                                         # canonical JSON
+def verify_file(path, expected_sha256, expected_size=None) -> None: ...  # raises IntegrityError
+def atomic_write_json(path, obj, *, overwrite=True) -> Path: ...
+
+# vitgp.tracking
+class RunTracker:  # context manager; COMPLETED / FAILED / INTERRUPTED on exit
+    def log_metrics(self, metrics: Mapping[str, float]) -> None: ...     # no overwrite
+    def artifact_path(self, relpath: str) -> Path: ...
+    def log_artifact(self, name: str, path: str | Path) -> ArtifactEntry: ...
+def verify_run_artifacts(run_dir) -> RunManifest: ...
+def reconcile_stale_runs(runs_dir) -> list[str]: ...                     # RUNNING + dead pid -> INTERRUPTED
+
+# vitgp.gp.inspect
+def program_complexity(nodes: Sequence) -> ProgramComplexity: ...
+def fitted_program_nodes(estimator) -> list: ...
+```
+
+Original PHASE 0 design sketch (kept for reference):
 
 ```python
 # config
@@ -197,6 +271,13 @@ artifacts/runs/<run_id>/
 
 `run_id = <UTC timestamp>-<short config hash>-<family>-<seed>`; the config hash makes duplicate submissions detectable.
 
+**As implemented in PHASE 1:** `run_id = <UTC timestamp, µs>-<name>-<config hash[:8]>-<6 random hex>`;
+`manifest.json` holds config, status, metrics, artifact digests, errors, Git, environment and the
+owning process; `log.jsonl` holds the run log. The other files above (predictions, measurements,
+GP outputs) are registered as hashed artifacts in the manifest by the phases that produce them.
+Lifecycle: RUNNING → COMPLETED | FAILED | INTERRUPTED; a crashed process leaves RUNNING, which
+`reconcile_stale_runs` converts to INTERRUPTED once the owning process is gone.
+
 ### 5.3 Result store
 
 An append-only `artifacts/results/runs_index.jsonl` (one line per completed run, written atomically) plus an aggregated Parquet table rebuilt from run directories. The run directories remain the source of truth; the aggregate is a derived artifact.
@@ -223,3 +304,12 @@ Note: extracting test embeddings with a frozen, untrained-on-CIFAKE model is not
 | Configs, docs, code, lock file | repo | Yes | small |
 
 Fitted models are not persisted by default (except GP programs, which are tiny and are research outputs). Pickle files are treated as trusted-local only and are never loaded from external sources.
+
+Generated directories (`data/`, `artifacts/`) are created at runtime only; no empty placeholder
+directories are committed, so nothing in the repository can be mistaken for a research artifact.
+
+## Revision history
+
+- 2026-11-21: Added §0 (PHASE 1 implementation and deviations from the proposed layout), implemented
+  interfaces, run-directory semantics, the audit/integrity split of `data.duplicates`, and the linear
+  SVM decision.

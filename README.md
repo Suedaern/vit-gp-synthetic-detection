@@ -1,6 +1,9 @@
 # Evolutionary Symbolic Classification of Vision Transformer Embeddings for Synthetic Image Detection: Accuracy–Complexity Trade-offs
 
-A research project that asks whether Genetic Programming (GP) can find compact symbolic classifiers over frozen ViT-Base/16 embeddings of the CIFAKE dataset (REAL vs. FAKE), and how those classifiers compare with MLP, Random Forest and SVM baselines in accuracy, complexity, runtime and stability.
+A research project that asks whether Genetic Programming (GP) can find compact symbolic classifiers
+over frozen ViT-Base/16 embeddings (`google/vit-base-patch16-224`) of the CIFAKE dataset
+(REAL vs. FAKE), and how they compare with MLP, Random Forest and linear SVM baselines in predictive
+performance, symbolic complexity, runtime, memory and run-to-run stability.
 
 ## Research questions
 
@@ -8,22 +11,85 @@ A research project that asks whether Genetic Programming (GP) can find compact s
 - **RQ2:** How does parsimony pressure affect predictive performance and symbolic expression complexity?
 - **RQ3:** How stable are GP performance, expression complexity and selected features across independent random seeds?
 
+GP is not assumed to outperform the baselines.
+
 ## Current status
 
-**PHASE 0 — planning complete, awaiting approval.** No code, data, model weights or results exist yet.
+**PHASE 1 (infrastructure) implemented, awaiting review.** No dataset has been downloaded, no
+model weights have been downloaded, no model has been trained and **no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Requirements, architecture, protocol, risks | Done (pending review) |
-| 1 | Repository, packaging, configuration, tests, CI | Not started |
-| 2 | Dataset acquisition, validation, folds | Not started |
+| 0 | Requirements, architecture, protocol, risks | Approved with decisions |
+| 1 | Repository, packaging, configuration, tests, CI | Implemented, awaiting review |
+| 2 | Dataset acquisition, validation, audit, folds | Not started (needs approval) |
 | 3 | Frozen ViT feature extraction and caching | Not started |
 | 4 | Baselines, cross-validation, metrics, test guard | Not started |
 | 5 | GP, parsimony experiments, complexity analysis | Not started |
 | 6 | Orchestration, profiling, result tracking | Not started |
 | 7 | Statistical analysis, final test, reports | Not started |
 
-## Planning documents
+What exists now: typed configuration with deterministic hashing, name-based seed derivation,
+streaming hashing and atomic file writes, structured logging, an environment report, a
+filesystem run tracker with crash recovery, a CLI, and a verified gplearn compatibility gate.
+
+## Setup (short version)
+
+Requires CPython 3.12. Full instructions, including Linux and future CUDA notes, are in
+[docs/setup.md](docs/setup.md).
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c requirements/constraints-py312.txt -e ".[dev]"
+.\.venv\Scripts\python.exe -m pip check
+```
+
+## CLI
+
+All commands are read-only: none downloads data or weights, and none trains models.
+
+| Command | Purpose |
+|---|---|
+| `vitgp --help` | Show commands and options |
+| `vitgp env [--json] [--output FILE]` | Report Python, OS, CPU, RAM, GPU/driver, PyTorch CUDA runtime (if installed), packages, Git state |
+| `vitgp config validate [--config FILE]` | Validate a configuration, check resource limits, print the configuration hash |
+
+Exit codes: 0 OK, 1 internal error, 2 usage error, 3 configuration error, 4 other vitgp error
+(e.g. resource limits).
+
+## Development
+
+```bash
+python -m pip check
+ruff check .
+ruff format --check .
+python -m pytest --cov --cov-report=term-missing   # coverage gate: 90 %
+python -m pytest -m smoke -v                       # gplearn compatibility gate only
+```
+
+Project rules for contributors and AI agents: [AGENTS.md](AGENTS.md). CI:
+[.github/workflows/ci.yml](.github/workflows/ci.yml) (Ubuntu + Windows, Python 3.12). It has not
+run remotely yet because no remote repository exists.
+
+## Hardware considerations
+
+Reference machine: Intel i5-10300H (4 cores / 8 threads), 16 GB RAM, NVIDIA GTX 1650 (4 GB VRAM).
+Defaults are conservative: `n_jobs: 1`, `blas_threads: 1`, `device: cpu`. All four classifier
+families run on the CPU. The GPU is planned only for ViT feature extraction (PHASE 3). Parallelism
+will be raised only after pilot measurements.
+
+## Limitations (current)
+
+- Only infrastructure exists; dataset, feature extraction, models and analyses are future phases.
+- Dependencies were verified on Windows 10 only. Ubuntu is covered by the CI configuration, which
+  has not been executed remotely.
+- gplearn exposes the fitted program only through private attributes. The dependency is pinned
+  (`gplearn==0.4.3`) and covered by tests. See [docs/compatibility_report.md](docs/compatibility_report.md)
+  for verified semantics and two observed hazards (`'auto'` parsimony with log loss; NaN selection).
+- Planned scope limits: one dataset (CIFAKE, 32×32, one generator), one frozen checkpoint. Symbolic
+  inspectability is not semantic interpretability.
+
+## Documentation
 
 - [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)
@@ -31,10 +97,13 @@ A research project that asks whether Genetic Programming (GP) can find compact s
 - [Technical decisions](docs/technical_decisions.md)
 - [Risk analysis](docs/risk_analysis.md)
 - [Implementation roadmap](docs/implementation_roadmap.md)
+- [Compatibility report](docs/compatibility_report.md)
+- [Setup](docs/setup.md)
 
 ## Methodological commitments
 
-- The official CIFAKE train/test split is kept; stratified 5-fold CV runs only inside the training split.
-- The official test set is isolated and used once, for final evaluation of pre-committed configurations.
+- The official CIFAKE train/test split is preserved. Stratified 5-fold CV runs only inside the training split.
+- The official test set is isolated and used once, to evaluate pre-committed configurations.
 - All models use the same embedding cache and the same persisted fold assignments.
+- Smoke tests → feasibility pilots → frozen main experiments. Scope reductions need approval.
 - No result is reported unless it can be traced to a stored run.

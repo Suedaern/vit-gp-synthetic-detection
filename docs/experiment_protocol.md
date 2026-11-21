@@ -1,20 +1,64 @@
 # Experiment Protocol
 
-Status: PHASE 0 (planning). Values marked **[to fix before run]** must be committed to configuration before the corresponding experiment starts. Values marked **[verify]** depend on facts to be checked in a later phase.
+Status: PHASE 0 approved with decisions (2026-11-21); GP semantics verified in PHASE 1
+(`docs/compatibility_report.md`). Values marked **[to fix before run]** must be committed to
+configuration before the corresponding experiment starts. Values marked **[verify]** depend on
+facts to be checked in a later phase. No experiment has been run.
+
+## 0. Experiment categories
+
+| Category | Purpose | Data | Results usable as research evidence? |
+|---|---|---|---|
+| **Smoke tests** | Correctness of code paths, tiny sizes | synthetic or a few hundred training images | No |
+| **Computational feasibility pilots** | Measure runtime, peak memory, program bloat and scaling (e.g. vs. population, generations, rows) | training split only (single fold or subsamples) | No (feasibility only; reported in an appendix) |
+| **Main research experiments** | Answer RQ1–RQ3 | full protocol below | Yes |
+
+The main experiment matrix (models, parsimony arms, seeds, folds), resource budget, search spaces and
+stopping criteria are **frozen in Git before main experiments start**, based on pilot measurements
+and never on official test results. A target of stratified 5-fold CV and ≥ 5 independent GP seeds is
+maintained; any reduction is justified with pilot data and requires explicit approval.
 
 ## 1. Dataset protocol
 
-- **Dataset:** CIFAKE (Bird & Lotfi, 2023). REAL images derived from CIFAR-10; FAKE images generated with Stable Diffusion v1.4 (per the dataset's documentation **[verify]**).
+- **Dataset:** CIFAKE (Bird & Lotfi, 2023), official Kaggle release
+  `https://www.kaggle.com/datasets/birdy654/cifake-real-and-ai-generated-synthetic-images`.
+  REAL images derived from CIFAR-10; FAKE images generated with Stable Diffusion v1.4 (per the
+  dataset's documentation **[verify]**).
+- **Acquisition (PHASE 2):** Kaggle API or manual download (fallback) into a configured
+  project-relative directory; the dataset version and archive SHA-256 are recorded; file integrity
+  and the official split structure are validated. Kaggle credentials never enter Git, configuration,
+  manifests or logs.
 - **Expected structure [verify]:** `train/{REAL,FAKE}` with 50,000 images each; `test/{REAL,FAKE}` with 10,000 each; 32×32 RGB. PHASE 2 verifies counts, sizes, modes and formats and stops on mismatch.
 - **Label mapping:** `FAKE → 1` (positive class, detection target), `REAL → 0`. Defined in configuration, not inferred from folder order.
 - **Official split preserved:** the official `train/` and `test/` partitions are never mixed.
 - **Image identifiers:** `image_id = "<split>/<class>/<filename>"` (POSIX separators), plus file SHA-256 and decoded-pixel SHA-256.
-- **Integrity checks:** corrupted files, duplicate detection within train and between train and test (exact, by pixel hash). Duplicates are **reported**, not silently removed. If train↔test duplicates exist, the final report states their count and includes a sensitivity analysis on the test subset without them.
-- **Known dataset caveats to document:** CIFAR-10 is known to contain near-duplicates between its train and test sets (Barz & Denzler, "ciFAIR"); REAL and FAKE images may differ in compression/encoding history, which a classifier may exploit as a shortcut. PHASE 2 reports descriptive file-level statistics (file size, format) per class.
+- **Mechanical split-integrity checks (PHASE 2):** file counts per split × class, readability /
+  corruption, image dimensions and mode, file formats, unique identifiers, label mapping. These are
+  pass/fail checks against configured expectations.
+- **Cross-split duplicate check (integrity-only procedure, fixed in advance):** exact duplicates
+  between train and test are detected by decoded-pixel hash (near-duplicates by a perceptual hash
+  with a pre-registered threshold, if adopted). Only **counts** are reported. No per-image test
+  information, test statistics or test-derived patterns are inspected or used for any modelling
+  decision.
+- **Training-only exploratory audit (shortcut/bias assessment):** on the training split only —
+  exact and near-duplicates, dimensions, file-format distribution, compression-related
+  characteristics (e.g. file size, JPEG quantisation tables where applicable), basic colour and
+  intensity statistics per class. This is descriptive analysis, reported separately from the
+  integrity checks.
+- **Duplicates are never silently removed** from the primary benchmark; the official test split is
+  preserved. If a sensitivity analysis (e.g. excluding cross-split duplicates) appears necessary it
+  is proposed separately and requires approval.
+- **Known dataset caveats to document:** CIFAR-10 contains near-duplicates between its train and
+  test sets (Barz & Denzler, "ciFAIR"); REAL and FAKE images may differ in compression/encoding
+  history, which a classifier may exploit as a shortcut.
 
 ## 2. Feature protocol
 
-- One frozen ViT-Base/16 checkpoint, pinned by revision (selection criteria in `technical_decisions.md` §4). Chosen **before** any classifier results are seen; not tuned.
+- Approved checkpoint: **`google/vit-base-patch16-224`**, pinned to an exact revision before
+  extraction (selection criteria in `technical_decisions.md` §4). Chosen **before** any classifier
+  results are seen; not tuned; no additional checkpoints in the primary experiment. Classification
+  head and pooler are not used; the encoder is fully frozen. Assumptions are verified
+  experimentally in PHASE 3.
 - Images are upsampled from 32×32 to the checkpoint's input size (224×224) using the checkpoint processor's resampling method. This domain shift is documented as a limitation.
 - Representation: final-layer-normalised CLS token (`last_hidden_state[:, 0, :]`), 768-d float32. The pooler output is **not** used (see risk R-F2).
 - Inference in fp32, eval mode, no gradients. The same cache is used by all classifiers.
@@ -34,7 +78,7 @@ Status: PHASE 0 (planning). Values marked **[to fix before run]** must be commit
 
 1. For each family, a search space and budget are pre-registered in `configs/search/*.yaml` and committed before execution.
 2. Each candidate configuration is evaluated by 5-fold CV on the persisted folds.
-3. Selection criterion: **mean CV ROC-AUC** (primary; threshold-independent), ties broken by mean CV accuracy, then by lower training time. **[to fix before run]** if a different primary criterion is preferred.
+3. Selection criterion (approved): **mean CV ROC-AUC** (threshold-independent), ties broken by mean CV accuracy, then by lower training time.
 4. The selected configuration is refit on the full official training split for the final test.
 
 ### 4.2 Bias caveat
@@ -50,32 +94,59 @@ Using the same folds for selection and reporting makes the selected configuratio
 |---|---|---|
 | MLP (sklearn `MLPClassifier`) | hidden layers {(256,), (512,), (256,128)}, `alpha` {1e-5, 1e-4, 1e-3}, `learning_rate_init` {1e-3, 3e-4}; Adam, early stopping (validation_fraction 0.1, n_iter_no_change 10) | ≤ 18 configs × 5 folds |
 | Random Forest | `n_estimators` {300, 500}, `max_features` {"sqrt", 0.1}, `min_samples_leaf` {1, 5}, `max_depth` {None, 30} | ≤ 16 configs × 5 folds |
-| SVM | kernel RBF: `C` {0.1, 1, 10}, `gamma` {"scale", 2 levels around it}; linear: `C` {0.01, 0.1, 1} | depends on feasibility pilot (§4.4) |
+| Linear SVM (primary, full data) | `LinearSVC`, `C` {0.001, 0.01, 0.1, 1}, standardised inputs, `dual` chosen per scikit-learn guidance for n_samples ≫ n_features | ≤ 4 configs × 5 folds |
+| RBF SVM / Nyström (optional) | see §4.4 | only after the feasibility assessment |
 | GP | structural parameters fixed from a small pilot (§5.2); parsimony coefficient is the experimental factor (§5) | see §5 |
 
 Budgets are documented in configurations as (number of configurations, folds, wall-clock) so that compute differences between families are visible.
 
-### 4.4 SVM feasibility
+### 4.4 SVM strategy (approved)
 
-Exact kernel SVC scales roughly quadratically to cubically in the number of samples; training on ~80,000 × 768 per fold for each grid point may be prohibitive on the target laptop. A PHASE 4 pilot measures RBF SVC fit time on stratified subsamples of the training partition (5k, 10k, 20k, 40k). Based on the measured scaling, one of the following is chosen and recorded in `docs/deviations.md`:
-- (a) Exact RBF SVC on the full training partition (if feasible).
-- (b) Exact RBF SVC trained on a fixed, stratified, seeded subsample of each training partition (subsample size documented), **plus** a linear SVM on the full partition.
-- (c) Approximate RBF kernel (Nyström features + linear SVM) on the full partition.
-
-This is an open decision for the research team (see `risk_analysis.md` R-C3).
+- **Primary SVM baseline: linear SVM on the full training partitions** (`LinearSVC`, or another
+  linear implementation if justified and documented). ROC-AUC is computed from the decision
+  function without probability calibration.
+- **RBF SVM: controlled feasibility assessment in PHASE 4.** Fit time and peak memory of exact RBF
+  `SVC` are measured on stratified, seeded subsamples of one training partition (e.g. 5k, 10k, 20k,
+  40k) to estimate scaling. No RBF model enters the main comparison unless approved after this
+  assessment.
+- **Optional nonlinear baseline:** Nyström kernel approximation + linear classifier on full
+  training partitions, if the assessment suggests it is informative.
+- No silent substitution of SVM implementations and no reduced training data without recording the
+  methodological consequences in `docs/deviations.md`. Models trained on different amounts of data
+  are labelled with their training-set size in every table and figure.
 
 ## 5. Genetic Programming protocol
 
-### 5.1 Implementation facts to verify (PHASE 5, by reading the installed source and by tests)
+### 5.1 Verified implementation facts (gplearn 0.4.3, PHASE 1)
 
-The following describe gplearn 0.4.x as understood at planning time; each will be verified against the installed version and recorded in `docs/gp_implementation_notes.md`:
-- **Raw fitness** for `SymbolicClassifier` is the configured metric (default `'log loss'`) of the sigmoid-transformed program output on the in-bag samples.
-- **Penalised fitness** = `raw_fitness − parsimony_coefficient × program_length × sign(metric)`, where `program_length` = number of nodes (functions + terminals). The penalty is applied **only during tournament selection**; it is not a literal "loss + λ·complexity" objective that the reported fitness reflects.
-- **`parsimony_coefficient='auto'`** sets the coefficient each generation from the covariance between length and fitness divided by the variance of length (Poli & McPhee covariant parsimony).
-- **Final program** is chosen as the best **raw** fitness in the **final generation** (no hall-of-fame across generations).
-- **No hard limit** on depth or length after initialisation — bloat is controlled only by parsimony and hoist mutation.
-- `max_samples < 1` enables OOB fitness estimates; default `1.0`.
-- Seeds for each generation are drawn before parallel dispatch, so `n_jobs > 1` should be deterministic; `warm_start` is designed to reproduce a single long run. Both are tested.
+Verified from the installed source and by automated tests; full evidence with line references in
+`docs/compatibility_report.md` §4.
+
+- **Raw fitness:** binary log loss (clipped at 1e-15) of `sigmoid(program(X))` on the in-bag rows
+  (all training rows when `max_samples=1.0`). Log loss is the only metric the classifier accepts.
+  It is **minimised** (`sign = −1`).
+- **Parsimony-adjusted fitness:** `raw − c · node_count · sign` = **raw log loss + c · node_count**.
+  It is used **only for tournament selection**; it is not what gplearn reports as fitness.
+- **Final individual:** the program with the lowest **raw** training log loss in the **final
+  generation** (no hall of fame over generations; parsimony and validation data play no role).
+- **External evaluation:** CV ROC-AUC is computed by vitgp on the held-out fold. The four
+  quantities above are reported separately and never used interchangeably.
+- **`parsimony_coefficient='auto'`:** for minimised metrics the implementation amplifies (≈ doubles)
+  the length–fitness covariance instead of removing it. It is therefore **not** part of the planned
+  parsimony arms unless the research team explicitly approves it as a documented arm.
+- **No size limit** after initialisation (`init_depth` only constrains generation 0). Bloat is
+  limited only by parsimony and hoist mutation and must be measured in pilots.
+- **Increasing the parsimony coefficient is not assumed to guarantee smaller final expressions**;
+  this is an empirical question (RQ2).
+- **Protected operations:** only `div` (returns 1.0 when |denominator| ≤ 0.001). `mul/add/sub` can
+  overflow to ±inf, and inf − inf gives NaN. A NaN fitness would be *selected* by gplearn's `argmin`.
+  Pilots and main runs must record and flag non-finite raw fitness; any mitigation (e.g. a custom
+  fitness via the public `make_fitness`) is a method change requiring approval.
+- **Determinism:** same seed → identical program and predictions; `n_jobs` does not change results
+  (verified 1 vs 2 on Windows); `warm_start` staged runs equal single runs (enables per-generation
+  checkpointing). The reproducibility reference uses `n_jobs=1`.
+- **Private API dependency:** extraction of programs and per-individual fitness uses gplearn private
+  attributes (pinned version, isolated in `vitgp/gp/inspect.py`, covered by tests).
 
 ### 5.2 Fixed GP structural configuration (initial proposal, fixed after pilot)
 
@@ -85,7 +156,7 @@ The following describe gplearn 0.4.x as understood at planning time; each will b
 | `generations` | 30 (pilot) |
 | `tournament_size` | 20 |
 | `init_depth` | (2, 6) |
-| `function_set` | add, sub, mul, div (protected), plus optionally neg, abs, max, min, sqrt, log **[to fix before run]** |
+| `function_set` | **approved:** `("add", "sub", "mul", "div", "abs", "neg")`; additional operators only with documented justification |
 | `p_crossover / p_subtree / p_hoist / p_point` | 0.9 / 0.01 / 0.01 / 0.01 (library defaults; 0.07 reproduction) |
 | `metric` | log loss |
 | `transformer` | sigmoid |
@@ -93,14 +164,25 @@ The following describe gplearn 0.4.x as understood at planning time; each will b
 | `const_range` | (−1, 1) |
 | Input scaling | `StandardScaler` fit on the training partition (so constants are on a comparable scale) |
 
-The structural pilot uses **only the training split** (e.g., fold 0 with a small candidate set: population {500, 1000} × function set {basic, extended}) and is recorded as part of the search budget.
+The structural pilot uses **only the training split** (e.g. fold 0 with a small candidate set such
+as population {500, 1000}) and is recorded as part of the search budget. The function set is fixed
+(approved) and is not a pilot variable.
 
 ### 5.3 Parsimony sweep (RQ2) and repetitions (RQ3)
 
-- Parsimony grid **[to fix before run]**: `{0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2}`; optional `'auto'` as an additional arm. `0` is the mandatory zero-penalty reference. Coefficients are interpreted relative to log-loss magnitude (≈0.693 for an uninformative classifier).
-- Seeds: ≥ 5 independent seeds per parsimony value (target 10 if the pilot shows feasibility).
-- Design: parsimony × seed × fold = 6 × 5 × 5 = **150 CV runs** (minimum). Seeds are derived as `derive_seed(master, "gp", parsimony, seed_index, fold)`.
-- Per run recorded: all metrics on the validation fold, train-partition fitness, node count, depth, distinct features (list), per-generation history, train/inference time, peak memory, final expression.
+- Candidate parsimony grid (to be confirmed by pilots and frozen before main runs):
+  `{0, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2}`. `0` is the mandatory zero-penalty reference. Coefficients are
+  interpreted relative to log-loss magnitude (≈ 0.693 for an uninformative classifier): the penalty
+  of a program is `c × node_count` added to its training log loss.
+- Seeds: target ≥ 5 independent seeds per parsimony value.
+- Design target: parsimony × seed × fold. **No total run count is committed yet.** Feasibility pilots
+  measure, per parsimony arm, wall-clock time per generation, peak memory (process + workers), average
+  and best program length per generation (bloat), and scaling with population size and number of
+  training rows. The main matrix is then frozen; any reduction is justified and approved.
+- Seeds are derived by name, e.g. `derive_seed(master, "gp", f"parsimony={c}", "seed", s, "fold", k)`.
+- Per run recorded: validation-fold metrics, raw and parsimony-adjusted training fitness of the
+  final program, node count, depth, distinct features (list), per-generation history, non-finite
+  fitness flags, train/inference time, peak memory, final expression.
 
 ### 5.4 Selecting "the" GP configuration for RQ1
 
@@ -113,9 +195,9 @@ All families:
 - have access to the same preprocessing options (standardisation inside the pipeline);
 - are selected with the same criterion and a pre-registered budget;
 - are refit on the full training split with the selected configuration for the final test;
-- stochastic families (GP, MLP, RF) are refit with ≥ 5 seeds for the final test; deterministic SVM once.
+- stochastic families (GP, MLP, RF) are refit with ≥ 5 seeds for the final test; the linear SVM is fitted once with a fixed derived seed (liblinear's dual solver uses randomness; whether results vary with the seed is checked in PHASE 4).
 
-Differences that cannot be equalised (GP is orders of magnitude more expensive per configuration; SVM may require subsampling) are **documented**, not hidden. Compute budgets are reported in configurations evaluated and in wall-clock time.
+Differences that cannot be equalised (GP is orders of magnitude more expensive per configuration; an optional RBF SVM may only be feasible on subsamples) are **documented**, not hidden. Compute budgets are reported in configurations evaluated and in wall-clock time. Every result is labelled with the number of training rows used; models trained on different amounts of data are never presented as a like-for-like comparison.
 
 ## 7. Final test procedure
 
@@ -150,7 +232,15 @@ Differences that cannot be equalised (GP is orders of magnitude more expensive p
 - **Depth:** maximum depth of the tree (root depth = 0 or 1, convention fixed in code and documented).
 - **Distinct features:** number of unique `X_i` terminals; the list of indices is stored.
 - **Display simplification:** SymPy simplification for readability only; complexity metrics are always computed on the evolved tree. Optionally a second "simplified node count" is reported and labelled as such.
-- **Baselines** have no comparable symbolic complexity. For context only, their parameter/size measures (MLP weights, RF total nodes, SVM support vectors) are reported in a separate table; they are **not** placed on the same axis as GP node count.
+- **GP configurations** are compared with GP-specific Pareto analysis (§10.3).
+- **Cross-family comparisons** use only: predictive performance, training time, inference latency,
+  inference throughput, peak memory and serialised model size.
+- **Baselines** have no comparable symbolic complexity. Their internal size measures (MLP weights,
+  RF total nodes, SVM support vectors) may be reported for context in a separate table but are
+  **never** equated with or plotted on the same axis as GP node count.
+- **Inspectability vs. interpretability:** a small expression over embedding dimensions is
+  *symbolically inspectable*; this does not make it semantically or causally interpretable, because
+  ViT embedding dimensions have no established human meaning.
 
 ## 10. Statistical analysis
 
@@ -175,3 +265,7 @@ Differences that cannot be equalised (GP is orders of magnitude more expensive p
 - Objectives: minimise (1 − mean CV ROC-AUC) and minimise node count (also repeated with distinct-feature count).
 - Points: individual GP runs (fold-averaged per seed × parsimony) and per-parsimony medians.
 - Non-dominated sets are computed exactly; baselines are shown as horizontal reference lines (performance only), not as points on the complexity axis.
+
+## Revision history
+
+- 2026-11-21: PHASE 0 approval decisions incorporated (experiment categories, Kaggle acquisition, integrity-only cross-split check, training-only audit, approved checkpoint, ROC-AUC selection, linear SVM primary, fixed GP function set, verified gplearn semantics, `'auto'` parsimony excluded pending decision, no fixed total of GP runs, complexity interpretation rules).
