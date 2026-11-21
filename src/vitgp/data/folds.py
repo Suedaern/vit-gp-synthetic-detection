@@ -89,9 +89,17 @@ def read_folds(path: Path) -> list[tuple[str, int, int]]:
 
 
 def validate_fold_table(
-    rows: list[tuple[str, int, int]], records: list[IndexRecord], n_splits: int
+    rows: list[tuple[str, int, int]],
+    records: list[IndexRecord],
+    n_splits: int,
+    *,
+    tolerance: float = 1.0,
 ) -> dict[str, Any]:
-    """Check coverage, disjointness, label agreement and stratification; return per-fold counts."""
+    """Check coverage, disjointness, label agreement and stratification; return per-fold counts.
+
+    ``tolerance``: per-class count of each fold must differ from ``n_class / K`` by
+    *less than* this value (1.0 = as balanced as integer counts allow).
+    """
     expected = {r.image_id: r.label for r in records}
     ids = [row[0] for row in rows]
     if len(ids) != len(set(ids)):
@@ -112,13 +120,96 @@ def validate_fold_table(
     class_totals = Counter(expected.values())
     for k, counts in per_fold.items():
         for label, total in class_totals.items():
-            if abs(counts[label] - total / n_splits) >= 1:
+            if abs(counts[label] - total / n_splits) >= tolerance:
                 raise IntegrityError(
                     f"fold {k} is not stratified for label {label}: {counts[label]} of {total}"
                 )
     return {
         str(k): {"REAL": int(c[0]), "FAKE": int(c[1]), "total": int(c[0] + c[1])}
         for k, c in per_fold.items()
+    }
+
+
+# ----------------------------------------------------------- Protocol C (group-aware)
+GROUP_FOLDS_NAME = "group_folds.csv"
+#: Pre-registered balance tolerance for group-aware folds: per-class deviation from
+#: n_class / K must be below max(1, 0.2 % of n_class) (100 images for 50,000).
+GROUP_TOLERANCE_FRACTION = 0.002
+
+
+def exact_duplicate_groups(records: list[IndexRecord]) -> list[str]:
+    """Group key per record: decoded-pixel SHA-256 (identical pixels -> same group).
+
+    Only *exact* duplicates are grouped; unverified pHash candidates are not.
+    """
+    return [r.pixel_sha256 for r in records]
+
+
+def group_fold_parameters(
+    master_seed: int, seed_name: str, n_splits: int, train_index_sha256: str
+) -> dict[str, Any]:
+    return {
+        "protocol": "C (group-aware CV sensitivity)",
+        "n_splits": n_splits,
+        "shuffle": True,
+        "grouping": "exact duplicates by decoded-pixel SHA-256 (training split only)",
+        "seed_scheme": SEED_SCHEME,
+        "seed_keys": ["cv", seed_name],
+        "master_seed": master_seed,
+        "seed": derive_seed(master_seed, "cv", seed_name),
+        "train_index_sha256": train_index_sha256,
+        "splitter": "sklearn.model_selection.StratifiedGroupKFold",
+        "balance_tolerance_fraction": GROUP_TOLERANCE_FRACTION,
+    }
+
+
+def assign_group_folds(records: list[IndexRecord], *, n_splits: int, seed: int) -> list[int]:
+    """Stratified group K-fold: every exact-duplicate group lies in exactly one fold."""
+    from sklearn.model_selection import StratifiedGroupKFold
+
+    if any(r.split != "train" for r in records):
+        raise IntegrityError("fold generation accepts training records only")
+    ids = [r.image_id for r in records]
+    if ids != sorted(ids):
+        raise IntegrityError("training records must be sorted by image_id")
+    labels = np.asarray([r.label for r in records])
+    groups = np.asarray(exact_duplicate_groups(records))
+    folds = np.full(len(records), -1, dtype=np.int64)
+    splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    for k, (_, validation) in enumerate(
+        splitter.split(np.zeros((len(records), 1)), labels, groups)
+    ):
+        folds[validation] = k
+    if (folds < 0).any():
+        raise IntegrityError("group-aware splitter left records without a fold")
+    return folds.tolist()
+
+
+def group_tolerance(records: list[IndexRecord]) -> float:
+    smallest_class = min(Counter(r.label for r in records).values())
+    return max(1.0, GROUP_TOLERANCE_FRACTION * smallest_class)
+
+
+def validate_group_fold_table(
+    rows: list[tuple[str, int, int]], records: list[IndexRecord], n_splits: int
+) -> dict[str, Any]:
+    """Fold-table checks plus: no exact-duplicate group is split across folds."""
+    per_fold = validate_fold_table(rows, records, n_splits, tolerance=group_tolerance(records))
+    fold_of = {image_id: fold for image_id, _, fold in rows}
+    folds_of_group: dict[str, set[int]] = {}
+    for record, key in zip(records, exact_duplicate_groups(records), strict=True):
+        folds_of_group.setdefault(key, set()).add(fold_of[record.image_id])
+    split_groups = [k for k, f in folds_of_group.items() if len(f) > 1]
+    if split_groups:
+        raise IntegrityError(f"{len(split_groups)} exact-duplicate groups cross fold boundaries")
+    sizes = Counter(Counter(exact_duplicate_groups(records)).values())
+    return {
+        "per_fold_counts": per_fold,
+        "n_groups": len(folds_of_group),
+        "n_multi_member_groups": int(sum(v for s, v in sizes.items() if s > 1)),
+        "group_size_histogram": {str(s): int(v) for s, v in sorted(sizes.items())},
+        "n_groups_crossing_folds": 0,
+        "balance_tolerance_images": group_tolerance(records),
     }
 
 

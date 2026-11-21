@@ -218,6 +218,10 @@ def build_parser() -> argparse.ArgumentParser:
     from vitgp.data.commands import add_data_parser
 
     add_data_parser(commands, _dispatch_data)
+
+    from vitgp.features.commands import add_features_parser
+
+    add_features_parser(commands, _dispatch_data)
     return parser
 
 

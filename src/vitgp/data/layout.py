@@ -29,7 +29,16 @@ from pathlib import Path
 
 from vitgp.config import ProjectConfig, resolve_paths
 
-ARTIFACT_KINDS = ("validation", "index", "audit", "integrity_procedure", "integrity", "folds")
+ARTIFACT_KINDS = (
+    "validation",
+    "index",
+    "audit",
+    "integrity_procedure",
+    "integrity",
+    "folds",
+    "group_folds",  # Protocol C (PHASE 3)
+    "protocol_b_mask",  # restricted (PHASE 3)
+)
 
 
 @dataclass(frozen=True)

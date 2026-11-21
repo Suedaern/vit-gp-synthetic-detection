@@ -19,8 +19,9 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
-#: Version 2 (PHASE 2) added the required `dataset`, `audit` and `cv` sections.
-CONFIG_SCHEMA_VERSION = 2
+#: Version 2 (PHASE 2) added `dataset`, `audit`, `cv`; version 3 (PHASE 3) added `features`
+#: and `cv.group_seed_name`.
+CONFIG_SCHEMA_VERSION = 3
 
 #: Top-level sections excluded from the configuration hash because they do not
 #: influence computed results (presentation only).
@@ -158,16 +159,38 @@ class CVConfig(_Section):
     n_splits: Literal[5]
     #: Name used for seed derivation; changing it creates a different fold artifact.
     seed_name: str = Field(pattern=_NAME)
+    #: Seed name of the Protocol C group-aware (exact-duplicate) fold sensitivity artifact.
+    group_seed_name: str = Field(pattern=_NAME)
+
+
+class FeaturesConfig(_Section):
+    """Frozen ViT feature extraction (PHASE 3)."""
+
+    checkpoint: Literal["google/vit-base-patch16-224"]
+    #: Immutable Hugging Face commit of the checkpoint (40 hex characters).
+    revision: str = Field(pattern=r"^[0-9a-f]{40}$")
+    #: last_hidden_state[:, 0, :] of ViTModel, i.e. the CLS token after the final LayerNorm.
+    representation: Literal["cls_final_layernorm"]
+    dtype: Literal["float32"]
+    #: Extraction device. No automatic fallback between devices.
+    device: Literal["cpu", "cuda"]
+    batch_size: int = Field(ge=1, le=512)
+    shard_size: int = Field(ge=1, le=100_000)
+    #: Checkpoint image processor backend ("pil" = transformers ViTImageProcessorPil).
+    processor: Literal["pil"]
+    #: Where the pinned checkpoint files are stored (git-ignored).
+    model_cache_dir: ProjectRelativePath
 
 
 class ProjectConfig(_Section):
     """Root configuration object."""
 
-    schema_version: Literal[2]
+    schema_version: Literal[3]
     paths: PathsConfig
     seeds: SeedsConfig
     resources: ResourcesConfig
     dataset: DatasetConfig
     audit: AuditConfig
     cv: CVConfig
+    features: FeaturesConfig
     logging: LoggingConfig

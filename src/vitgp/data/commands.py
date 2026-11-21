@@ -34,11 +34,15 @@ from vitgp.data import acquire as acq
 from vitgp.data.audit import run_audit
 from vitgp.data.folds import (
     FOLDS_NAME,
+    GROUP_FOLDS_NAME,
     assign_folds,
+    assign_group_folds,
     fold_parameters,
+    group_fold_parameters,
     group_fold_spread,
     read_folds,
     validate_fold_table,
+    validate_group_fold_table,
     write_folds,
 )
 from vitgp.data.index import (
@@ -58,6 +62,8 @@ from vitgp.data.manifest import (
     verify_artifact,
     write_manifest,
 )
+from vitgp.data.protocol_b import DEFINITION as PROTOCOL_B_DEFINITION
+from vitgp.data.protocol_b import MASK_RELPATH, exact_overlap_mask, write_mask
 from vitgp.data.restricted import load_test_index
 from vitgp.data.validation import validate_dataset
 from vitgp.errors import ConfigError, DataError, IntegrityError, ValidationFailedError
@@ -585,13 +591,149 @@ def cmd_verify(ctx: Context, args: argparse.Namespace) -> int:
             print(f"{kind}: missing")
             continue
         verify_artifact(directory, kind=kind, dataset_id=record.dataset_id)
-        if kind == "folds":
+        if kind in ("folds", "group_folds"):
             train = load_train_index(
                 ctx.paths.artifact_dir(record.dataset_id, "index"), record.dataset_id
             )
-            validate_fold_table(read_folds(directory / FOLDS_NAME), train, ctx.config.cv.n_splits)
+            if kind == "folds":
+                rows = read_folds(directory / FOLDS_NAME)
+                validate_fold_table(rows, train, ctx.config.cv.n_splits)
+            else:
+                rows = read_folds(directory / GROUP_FOLDS_NAME)
+                validate_group_fold_table(rows, train, ctx.config.cv.n_splits)
         print(f"{kind}: OK (manifest sha256 {manifest_sha256(directory)[:16]})")
     return EXIT_OK
+
+
+# ------------------------------------------------------------- Protocol C / B
+def cmd_group_folds(ctx: Context, args: argparse.Namespace) -> int:
+    """Protocol C: separate group-aware fold artifact (original folds are untouched)."""
+    import sklearn
+
+    record = acq.require_acquisition(ctx.paths)
+    did = record.dataset_id
+    index_dir = ctx.paths.artifact_dir(did, "index")
+    _require(index_dir, "index", did, "index")
+    train = load_train_index(index_dir, did)
+    params = group_fold_parameters(
+        ctx.config.seeds.master_seed,
+        ctx.config.cv.group_seed_name,
+        ctx.config.cv.n_splits,
+        sha256_file(index_dir / TRAIN_INDEX_NAME),
+    )
+    target = ctx.paths.artifact_dir(did, "group_folds")
+    if target.exists():
+        manifest = verify_artifact(target, kind="group_folds", dataset_id=did)
+        if manifest.parameters != params:
+            raise IntegrityError(
+                "existing group-aware fold artifact is incompatible with the current "
+                "configuration/index; refusing to regenerate"
+            )
+        validate_group_fold_table(
+            read_folds(target / GROUP_FOLDS_NAME), train, ctx.config.cv.n_splits
+        )
+        print("group_folds: existing artifact verified and compatible; not regenerated")
+        return EXIT_OK
+
+    def body(run: RunTracker) -> int:
+        folds = assign_group_folds(train, n_splits=params["n_splits"], seed=params["seed"])
+        rows = [(r.image_id, r.label, f) for r, f in zip(train, folds, strict=True)]
+        summary = validate_group_fold_table(rows, train, params["n_splits"])
+        original = ctx.paths.artifact_dir(did, "folds")
+        inputs = {"index_manifest_sha256": manifest_sha256(index_dir)}
+        if original.exists():
+            verify_artifact(original, kind="folds", dataset_id=did)
+            inputs["original_folds_manifest_sha256"] = manifest_sha256(original)
+            original_fold = {i: f for i, _, f in read_folds(original / FOLDS_NAME)}
+            summary["n_images_with_different_fold_than_original"] = sum(
+                original_fold[i] != f for i, _, f in rows
+            )
+        with staged_artifact(target) as staging:
+            write_folds(staging / GROUP_FOLDS_NAME, train, folds)
+            write_manifest(
+                staging,
+                build_manifest(
+                    staging,
+                    kind="group_folds",
+                    dataset_id=did,
+                    config_hash=ctx.config_hash,
+                    git=ctx.git,
+                    parameters=params,
+                    inputs=inputs,
+                    summary={**summary, "sklearn_version": sklearn.__version__},
+                ),
+            )
+        _record_artifact(run, ctx, "group_folds", target)
+        print(json.dumps({"seed": params["seed"], **summary}, indent=1))
+        return EXIT_OK
+
+    return _tracked(ctx, "group-folds", body)
+
+
+def cmd_protocol_b_mask(ctx: Context, args: argparse.Namespace) -> int:
+    """Protocol B: restricted exact-overlap exclusion mask (written once, not readable now)."""
+    record = acq.require_acquisition(ctx.paths)
+    did = record.dataset_id
+    index_dir = ctx.paths.artifact_dir(did, "index")
+    integrity_dir = ctx.paths.artifact_dir(did, "integrity")
+    _require(index_dir, "index", did, "index")
+    _require(integrity_dir, "integrity", did, "integrity")
+    target = ctx.paths.artifact_dir(did, "protocol_b_mask")
+    if _existing(target, "protocol_b_mask", did):
+        return EXIT_OK
+    expected = load_artifact_manifest(integrity_dir).summary["n_test_with_exact_pixel_match"]
+
+    def body(run: RunTracker) -> int:
+        train = load_train_index(index_dir, did)
+        test = load_test_index(
+            index_dir,
+            did,
+            purpose="protocol_b_exclusion_mask",
+            ledger=ctx.paths.ledger,
+            project_root=ctx.paths.project_root,
+        )
+        mask = exact_overlap_mask(train, test)
+        n_excluded = sum(mask)
+        if n_excluded != expected:
+            raise IntegrityError(
+                f"Protocol B mask excludes {n_excluded} images but the frozen integrity "
+                f"check reported {expected} exact matches; refusing to write the mask"
+            )
+        with staged_artifact(target) as staging:
+            write_mask(staging / MASK_RELPATH, test, mask)
+            write_manifest(
+                staging,
+                build_manifest(
+                    staging,
+                    kind="protocol_b_mask",
+                    dataset_id=did,
+                    config_hash=ctx.config_hash,
+                    git=ctx.git,
+                    parameters={
+                        "protocol": "B (exact-overlap-excluded test sensitivity)",
+                        "definition": PROTOCOL_B_DEFINITION,
+                        "access": "vitgp.data.protocol_b.load_protocol_b_mask "
+                        "(final evaluation only)",
+                    },
+                    inputs={
+                        "index_manifest_sha256": manifest_sha256(index_dir),
+                        "integrity_manifest_sha256": manifest_sha256(integrity_dir),
+                    },
+                    summary={
+                        "n_test": len(test),
+                        "n_excluded": n_excluded,
+                        "n_retained": len(test) - n_excluded,
+                    },
+                ),
+            )
+        _record_artifact(run, ctx, "protocol_b_mask", target)
+        print(
+            f"Protocol B mask written (restricted): {n_excluded} of {len(test)} test images "
+            "excluded; mask not readable before final evaluation"
+        )
+        return EXIT_OK
+
+    return _tracked(ctx, "protocol-b-mask", body)
 
 
 # ------------------------------------------------------------------------ parser
@@ -637,6 +779,16 @@ def add_data_parser(commands: argparse._SubParsersAction, dispatch: Callable) ->
     )
     add(
         "folds", "generate or verify stratified 5-fold assignments (training split only)", cmd_folds
+    )
+    add(
+        "group-folds",
+        "Protocol C: group-aware 5-fold sensitivity artifact (exact duplicates kept together)",
+        cmd_group_folds,
+    )
+    add(
+        "protocol-b-mask",
+        "Protocol B: restricted exact-overlap test exclusion mask (not readable before PHASE 7)",
+        cmd_protocol_b_mask,
     )
     verify = add("verify", "verify acquisition and all artifact hashes", cmd_verify)
     verify.add_argument("--deep", action="store_true", help="also CRC-check every extracted file")

@@ -8,7 +8,7 @@
 #     user's kaggle.json / environment, never in configuration).
 #   * The configuration hash covers every section except `logging`.
 
-schema_version: 2
+schema_version: 3
 
 paths:
   data_dir: data                    # raw datasets (git-ignored)
@@ -58,6 +58,19 @@ audit:
 cv:
   n_splits: 5
   seed_name: cv_folds_v1   # seed = derive_seed(master_seed, "cv", seed_name)
+  # Protocol C sensitivity: exact-duplicate groups kept in one validation fold.
+  group_seed_name: group_folds_exact_v1
+
+features:
+  checkpoint: google/vit-base-patch16-224
+  revision: 3f49326eb077187dfe1c2a2bb15fbd74e6ab91e3   # immutable HF commit (resolved 2026-11-21)
+  representation: cls_final_layernorm   # ViTModel last_hidden_state[:, 0, :] (after final LayerNorm)
+  dtype: float32                        # primary experiment: FP32 only
+  device: cuda                          # no automatic CPU fallback
+  batch_size: 16                        # conservative; fixed from measured benchmarks before extraction
+  shard_size: 5000                      # images per resumable shard
+  processor: pil                        # checkpoint config via transformers ViTImageProcessorPil
+  model_cache_dir: data/models/huggingface
 
 logging:
   level: INFO            # DEBUG | INFO | WARNING | ERROR
