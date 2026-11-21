@@ -98,7 +98,7 @@ def execute(project_root: Path, spec: dict[str, Any], unit: dict[str, Any]) -> d
         )
     else:
         inner = []
-        if mode == "grid_evaluation":  # pilot only: one candidate, no selection
+        if mode == "grid_evaluation":  # descriptive only: one candidate, no selection
             params, selected = fam["candidates"][unit["candidate"]], unit["candidate"]
         else:  # seed_study: the configuration selected for this outer fold in repetition 0
             params, selected = fam["selected_params_by_fold"][str(k)], None

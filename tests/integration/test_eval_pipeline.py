@@ -353,3 +353,97 @@ def test_worker_nonfinite_failure_is_categorised(project, monkeypatch) -> None:
     failure = json.loads((out.parent / "failure.json").read_text(encoding="utf-8"))
     assert failure["category"] == "FAILED_NONFINITE"
     assert failure["generation"] == 1
+
+
+# ------------------------------------------------------------- PHASE 6A protocol tools
+def _scenario(root: Path, name: str, experiments: list[Path], ledger_entries: int) -> Path:
+    est = Path(__file__).resolve().parents[2] / "configs" / "scenarios" / "estimates_v1.yaml"
+    (root / "configs" / "scenarios").mkdir(parents=True, exist_ok=True)
+    (root / "configs" / "scenarios" / "estimates_v1.yaml").write_text(
+        est.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    path = root / "configs" / "scenarios" / f"{name}.yaml"
+    spec = {
+        "name": name,
+        "description": "test",
+        "estimates": "configs/scenarios/estimates_v1.yaml",
+        "ledger_entries_at_freeze": ledger_entries,
+        "experiments": [{"path": e.relative_to(root).as_posix()} for e in experiments],
+    }
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    return path
+
+
+def _gp_scenario_search(root: Path) -> str:
+    path = root / "configs" / "search" / "gp_freeze.yaml"
+    spec = {
+        **GP_SEARCH,
+        "seed_name": "t_gp_freeze",
+        "space": {"parsimony_coefficient": [0.0, 0.003]},
+    }
+    path.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    return "configs/search/gp_freeze.yaml"
+
+
+def test_freeze_check_and_matrix(project, capsys) -> None:
+    from vitgp.data.commands import _context
+    from vitgp.evaluation.commands import freeze_checks
+
+    root, cache_id, _ = project
+    fams = {"gp": {"search": _gp_scenario_search(root)}}
+    exps = [
+        experiment(root, f"t_freeze_{r}", kind="main", families=fams, repetitions=[r])
+        for r in range(5)
+    ]
+    ledger_n = len(read_ledger(root / "artifacts" / "ledger" / "test_access.jsonl"))
+    scenario = _scenario(root, "t_freeze", exps, ledger_n)
+    args = type("A", (), {"config": None})()
+    checks = {c["check"]: c for c in freeze_checks(_context(args, root), scenario, cache_id)}
+    assert checks["git_clean"]["ok"] is False  # synthetic project is not a clean git tree
+    for name in (
+        "artifact_hashes",
+        "test_access_ledger_unchanged",
+        "experiments_resolve_and_not_started",
+        "matrix_and_gp_seeds",
+    ):
+        assert checks[name]["ok"], checks[name]
+    assert set(checks["artifact_hashes"]["detail"]) == {
+        "embeddings_train", "folds", "group_folds", "index"
+    }  # fmt: skip
+
+    wrong = _scenario(root, "t_freeze_ledger", exps[:1], ledger_n + 1)
+    checks = {c["check"]: c for c in freeze_checks(_context(args, root), wrong, cache_id)}
+    assert not checks["test_access_ledger_unchanged"]["ok"]
+    assert not checks["matrix_and_gp_seeds"]["ok"]  # one GP seed only
+    argv = ["--project-root", str(root), "eval"]
+    assert main([*argv, "freeze-check", "--scenario", str(wrong), "--cache-id", cache_id]) != 0
+    assert "freeze check failed" in capsys.readouterr().err
+
+    out = root / "matrix_out"
+    assert main([*argv, "matrix", "--scenario", str(scenario), "--output-dir", str(out)]) == 0
+    matrix = json.loads((out / "matrix_t_freeze.json").read_text(encoding="utf-8"))
+    assert len(matrix["units"]) == 10  # 5 experiments x 2 outer folds
+    assert (out / "matrix_t_freeze.csv").read_text(encoding="utf-8").startswith("order,")
+
+
+def test_grid_unit_reproduces_the_nested_refit(project) -> None:
+    """Design premise of Scenario C: sweep unit (fold k, rep r, candidate c) is the same fit as
+    the nested refit of candidate c (same data, seed and parameters) -> bitwise identical."""
+    root, cache_id, _ = project
+    fams = {"gp": {"search": _gp_scenario_search(root)}}
+    nested = experiment(root, "t_dup_nested", families=fams, outer_folds=[0])
+    grid = experiment(root, "t_dup_grid", families=fams, outer_folds=[0], mode="grid_evaluation")
+    assert ev(root, cache_id, "run", nested) == EXIT_OK
+    assert ev(root, cache_id, "run", grid) == EXIT_OK
+    n = json.loads(
+        next((experiment_dir(root, "t_dup_nested") / "units").glob("*.json")).read_text("utf-8")
+    )["payload"]
+    c = n["selected_candidate"]
+    g = json.loads(
+        (experiment_dir(root, "t_dup_grid") / "units" / f"gp__c{c}__f0__r0__nall.json").read_text(
+            "utf-8"
+        )
+    )["payload"]
+    assert g["model_seed"] == n["model_seed"]
+    assert g["outer"]["diagnostics"]["expression"] == n["outer"]["diagnostics"]["expression"]
+    assert g["outer"]["metrics"] == n["outer"]["metrics"]
