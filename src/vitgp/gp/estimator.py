@@ -21,6 +21,15 @@ Mechanism (no gplearn modification, no custom fitness):
 * After fitting, the selected program's fitness and its training predictions are checked;
   ``predict_proba`` raises on non-finite outputs for any data (fail-closed at inference).
 
+What this does *not* guarantee: that every candidate program produces finite outputs. gplearn's
+log loss clips probabilities to ``[1e-15, 1 - 1e-15]``, so a program whose output is +/-inf on
+some rows still receives a finite (large) fitness and is a legitimate participant under gplearn's
+defined metric. The optional population audit (``audit_rows > 0``, default off) measures how
+often this happens: after every generation it executes every program on a fixed, seeded
+subsample of the *training* rows and records how many programs give non-finite or saturated
+(probability-clipped) outputs. The audit is purely diagnostic: it does not change gplearn's
+random stream, fitness, selection or the result.
+
 The estimator is scikit-learn compatible (``get_params``/``clone``/``Pipeline``/pickle).
 It exposes ``history_`` (per-generation statistics), ``complexity_`` and ``expression_``.
 """
@@ -39,6 +48,9 @@ from vitgp.errors import VitgpError
 from vitgp.gp.inspect import program_complexity
 
 APPROVED_FUNCTION_SET = ("add", "sub", "mul", "div", "abs", "neg")
+# |output| above which gplearn's log loss clips the sigmoid probability (eps = 1e-15).
+SATURATION_THRESHOLD = float(-np.log(1e-15))
+_AUDIT_SEED_SALT = 0x5EED_A0D1
 
 
 class NonFiniteFitnessError(VitgpError):
@@ -83,6 +95,7 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
         const_range: tuple[float, float] = (-1.0, 1.0),
         n_jobs: int = 1,
         random_state: int | None = None,
+        audit_rows: int = 0,
     ) -> None:
         self.population_size = population_size
         self.generations = generations
@@ -100,6 +113,7 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
         self.const_range = const_range
         self.n_jobs = n_jobs
         self.random_state = random_state
+        self.audit_rows = audit_rows
 
     # ------------------------------------------------------------------ fitting
     def _make_estimator(self) -> SymbolicClassifier:
@@ -177,16 +191,64 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
             "generation_time_s": stats["generation_time"],
         }
 
+    def _audit_subsample(self, X: np.ndarray) -> np.ndarray | None:
+        """Fixed, seeded subsample of training rows for the population audit (or ``None``)."""
+        rows = int(self.audit_rows)
+        if rows < 0:
+            raise ValueError("audit_rows must be >= 0")
+        if rows == 0:
+            return None
+        if self.random_state is None:
+            raise ValueError("audit_rows > 0 requires an integer random_state")
+        n = X.shape[0]
+        if rows >= n:
+            return X
+        # Independent generator: gplearn's own random stream is untouched.
+        rng = np.random.default_rng([int(self.random_state), _AUDIT_SEED_SALT])
+        return np.ascontiguousarray(X[np.sort(rng.choice(n, size=rows, replace=False))])
+
+    @staticmethod
+    def _audit_population(estimator: SymbolicClassifier, X_audit: np.ndarray) -> dict[str, Any]:
+        """Count programs with non-finite / saturated outputs on the audit rows (diagnostic)."""
+        population = [p for p in estimator._programs[-1] if p is not None]  # private API (pinned)
+        nonfinite = saturated = 0
+        best = min(population, key=lambda p: p.raw_fitness_)
+        best_nonfinite = False
+        with np.errstate(all="ignore"):
+            for program in population:
+                out = program.execute(X_audit)
+                finite = np.isfinite(out)
+                if not finite.all():
+                    nonfinite += 1
+                    if program is best:
+                        best_nonfinite = True
+                elif (np.abs(out) > SATURATION_THRESHOLD).any():
+                    saturated += 1
+        return {
+            "audit_rows": int(X_audit.shape[0]),
+            "audit_nonfinite_programs": nonfinite,
+            "audit_saturated_programs": saturated,
+            "audit_best_program_nonfinite": best_nonfinite,
+        }
+
     def fit(self, X, y) -> MonitoredSymbolicClassifier:
         X = np.ascontiguousarray(X, dtype=np.float64)  # avoid a dtype copy at every generation
+        X_audit = self._audit_subsample(X)
         estimator = self._make_estimator()
         history = []
+        audit_time = 0.0
         start = time.perf_counter()
         for generation in range(1, int(self.generations) + 1):
             estimator.set_params(generations=generation)
             estimator.fit(X, y)
-            history.append(self._check_generation(estimator, generation))
+            record = self._check_generation(estimator, generation)
+            if X_audit is not None:
+                t0 = time.perf_counter()
+                record.update(self._audit_population(estimator, X_audit))
+                audit_time += time.perf_counter() - t0
+            history.append(record)
         self.fit_time_s_ = time.perf_counter() - start
+        self.audit_time_s_ = audit_time
         program = estimator._program
         if not (np.isfinite(program.raw_fitness_) and np.isfinite(program.fitness_)):
             raise NonFiniteFitnessError(
@@ -265,5 +327,6 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
             "parsimony_adjusted_fitness": self.adjusted_fitness_,
             "generations_completed": self.generations_completed_,
             "fit_time_s": self.fit_time_s_,
+            "audit_time_s": self.audit_time_s_,
             "history": self.history_,
         }

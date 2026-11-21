@@ -245,3 +245,75 @@ def test_input_scale_diagnostic_is_opt_in(data) -> None:
     scaled.fit(X, y)
     np.testing.assert_allclose(scaled[:-1].transform(X), default[:-1].fit(X).transform(X) * 0.1)
     assert pickle.loads(pickle.dumps(scaled)).predict(X).shape == (len(y),)
+
+
+# ------------------------------------------------------- population audit (PHASE 6A)
+def test_audit_is_off_by_default_and_does_not_change_evolution(data) -> None:
+    plain = fitted(data)
+    assert "audit_rows" not in plain.history_[0]
+    assert plain.audit_time_s_ == 0.0
+    audited = fitted(data, audit_rows=100)
+    assert audited.expression_ == plain.expression_  # gplearn's random stream untouched
+    assert audited.raw_fitness_ == plain.raw_fitness_
+    for record in audited.history_:
+        assert record["audit_rows"] == 100
+        assert 0 <= record["audit_nonfinite_programs"] <= POP
+        assert 0 <= record["audit_saturated_programs"] <= POP
+        assert record["audit_best_program_nonfinite"] is False
+    assert audited.summary()["audit_time_s"] >= 0.0
+
+
+def test_audit_uses_all_rows_when_subsample_exceeds_data(data) -> None:
+    model = fitted(data, generations=1, audit_rows=10_000)
+    assert model.history_[0]["audit_rows"] == len(data[1])
+
+
+def test_audit_counts_nonfinite_and_saturated_candidates(data, monkeypatch) -> None:
+    """Candidates with inf outputs get finite clipped fitness; the audit makes them visible."""
+    original = gp_program._Program.execute
+    state = {"n": 0}
+
+    def tampered(self, X):
+        out = np.array(original(self, X), dtype=np.float64, copy=True)
+        if len(X) == 50:  # audit rows only: evolution itself is unaffected
+            state["n"] += 1
+            if state["n"] % 3 == 0:
+                out[0] = np.inf
+            elif state["n"] % 3 == 1:
+                out[0] = 100.0
+        return out
+
+    monkeypatch.setattr(gp_program._Program, "execute", tampered)
+    model = fitted(data, generations=1, audit_rows=50)
+    record = model.history_[0]
+    assert record["audit_nonfinite_programs"] == POP // 3
+    assert record["audit_saturated_programs"] >= POP // 3
+
+
+def test_audit_flags_nonfinite_best_program(data, monkeypatch) -> None:
+    original = gp_program._Program.execute
+
+    def tampered(self, X):
+        out = np.array(original(self, X), dtype=np.float64, copy=True)
+        if len(X) == 50:
+            out[0] = np.nan
+        return out
+
+    monkeypatch.setattr(gp_program._Program, "execute", tampered)
+    record = fitted(data, generations=1, audit_rows=50).history_[0]
+    assert record["audit_nonfinite_programs"] == POP
+    assert record["audit_best_program_nonfinite"] is True
+
+
+@pytest.mark.parametrize(("rows", "seed", "match"), [(-1, 5, "audit_rows"), (10, None, "random")])
+def test_audit_validation(data, rows, seed, match) -> None:
+    with pytest.raises(ValueError, match=match):
+        MonitoredSymbolicClassifier(
+            **{**COMMON, "generations": 1, "audit_rows": rows, "random_state": seed}
+        ).fit(*data)
+
+
+def test_audit_rows_reaches_the_gp_family(data) -> None:
+    pipe = build_pipeline("gp", {"population_size": 20, "generations": 1, "audit_rows": 30}, seed=0)
+    pipe.fit(*data)
+    assert diagnostics(pipe)["history"][0]["audit_rows"] == 30

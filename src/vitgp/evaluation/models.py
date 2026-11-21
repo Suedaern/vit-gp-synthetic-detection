@@ -45,7 +45,7 @@ _GP_KEYS = {
     "population_size", "generations", "tournament_size", "init_depth", "init_method",
     "parsimony_coefficient", "p_crossover", "p_subtree_mutation", "p_hoist_mutation",
     "p_point_mutation", "p_point_replace", "max_samples", "const_range", "standardize",
-    "input_scale",
+    "input_scale", "audit_rows",
 }  # fmt: skip
 
 
