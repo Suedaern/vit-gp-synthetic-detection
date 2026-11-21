@@ -1,10 +1,9 @@
 # CIFAKE Data Engineering (PHASE 2)
 
-Status (2026-11-21): **pipeline implemented and tested on synthetic fixtures. The official
-CIFAKE dataset has NOT been acquired yet.** No Kaggle credentials and no downloaded archive were
-available on the reference machine. Every number below that describes data comes either from
-synthetic fixtures (labelled **synthetic**) or is a configured *expectation*. No CIFAKE finding has
-been observed yet.
+Status (2026-11-21): **official CIFAKE acquired (manual Kaggle archive) and processed with the
+full pipeline.** Observed real-data findings are in §12. Sections 1–10 describe the pipeline; §10
+contains the earlier synthetic pilot (labelled **synthetic**). **Open item:** 378 exact
+train/test duplicates require the project owner's review (§12.6).
 
 ## 1. Source
 
@@ -178,7 +177,127 @@ planted). This illustrates why candidates require review.
 
 ## 11. Open items
 
-1. Acquire the official dataset (Kaggle credentials or manual archive). Then run
-   `validate → index → audit → integrity → folds → verify` and record real findings here.
-2. Review any validation warnings/fatal findings, near-duplicate candidates and cross-split
-   overlaps with the project owner before PHASE 3.
+1. ~~Acquire the official dataset~~ (done 2026-11-21).
+2. **Owner review of the cross-split overlap (§12.6)**: decide how the 378 exact train/test
+   duplicates are documented and whether a separately proposed sensitivity analysis is wanted.
+   The official split remains unchanged.
+3. Owner decision on whether a group-aware CV sensitivity analysis should be proposed (§12.7).
+
+## 12. Observed findings on the official dataset (2026-11-21)
+
+All numbers below were produced by the pipeline on the real data (dataset id `1839206c1462371f`)
+at commit `34dc4e6`.
+
+### 12.1 Source and identity
+
+| Item | Value |
+|---|---|
+| Source | Official Kaggle dataset, manually downloaded archive (`archive.zip`), imported with `vitgp data acquire --archive` |
+| Archive SHA-256 | `1839206c1462371f5c885eda1660b448ea7abf52ee81fcc71e5e4651a4a11389` (109,625,224 bytes); confirmed independently with `sha256sum` before import; original left unchanged |
+| Version metadata | Not available from a manual download (no Kaggle API metadata); dataset identity = archive SHA-256 |
+| Members | 120,000 files, 110,717,853 bytes uncompressed, members digest `6f3dc3b7…10c5` |
+
+### 12.2 Validation (status PASS)
+
+| Split | REAL | FAKE | Format | Size | Mode |
+|---|---|---|---|---|---|
+| train | 50,000 | 50,000 | JPEG (100%) | 32×32 (100%) | RGB (100%) |
+| test | 10,000 | 10,000 | JPEG (100%) | 32×32 (100%) | RGB (100%) |
+
+Fatal findings: 0. Warnings: 0. Corrupted/truncated images: 0. Unexpected entries: 0. The
+layout `train|test/REAL|FAKE` sits at the archive root; label map REAL = 0, FAKE = 1.
+
+### 12.3 Exact duplicates (training split)
+
+- 920 groups by file SHA-256 and the same 920 groups by pixel SHA-256. All are pairs (1,840
+  images, 920 redundant copies).
+- **All 920 groups are within the FAKE class**; 0 cross-class groups; 0 REAL exact duplicates.
+
+### 12.4 Candidate near-duplicates (pHash Hamming ≤ 4, pre-registered)
+
+- 1,302 candidate pairs (distance 0: 934, distance 2: 107, distance 4: 261), of which 920 are the
+  exact pixel duplicates; 1,212 components covering 2,480 images (largest 11).
+- 347 pairs between *distinct* pHashes: mean absolute pixel difference ranges 6.8–91.7/255
+  (median 18.0); none below 2/255, 10 below 10/255.
+- **6 cross-class candidate components:** a training-only visual review shows *different*
+  images with similar composition (small object on a plain sky); minimum mean pixel difference
+  11.6–86.0/255. **Not duplicates; pHash false positives.**
+- The 10 closest non-exact pairs (all within one class; FAKE and REAL) appear visually to be
+  the same source image with slight shifts or colour changes. Probable near-duplicates. This is a
+  reviewer observation on 10 pairs only; the remaining candidates are unconfirmed.
+
+### 12.5 Compression and image statistics (training split, descriptive)
+
+- **Compression is uniform across classes:** estimated JPEG quality 75 for 100% of both classes,
+  4:2:0 subsampling for all, a single quantisation table shared by both classes, median file size
+  924 (REAL) vs 927 (FAKE) bytes (univariate AUC 0.518). **No compression shortcut was found.**
+- **Colour/brightness differ moderately:** FAKE images are darker. Median luminance is 121.2
+  (REAL) vs 111.9 (FAKE), Cohen's d = −0.39, KS 0.18, univariate AUC 0.397 (≈ 0.60
+  separability). Channel means show similar differences (blue strongest: d = −0.37). Contrast
+  (std) differences are small (AUC 0.52–0.54). Brightness alone carries weak, non-trivial class
+  information: a potential partial shortcut to keep in mind when interpreting classifiers.
+
+### 12.6 Cross-split integrity (procedure v1, frozen before execution; aggregate counts only)
+
+| Count | Value |
+|---|---|
+| Test images with an exact (file and pixel) training match | **378** (1.89% of 20,000) |
+| Test images with a candidate near match (includes exact) | 509 |
+| Near-only (no pixel match) | 131 |
+| Status | `OVERLAP_DETECTED_REVIEW_REQUIRED` (escalated) |
+
+The official split was not modified. No per-image or per-class test information was viewed or
+stored; test pHashes were transient. Test-index access ledger: exactly one entry
+(`cross_split_integrity`, commit `34dc4e6`, clean tree). **Benchmark limitation:** final test
+metrics will include ~1.9% test images that also occur in the training split.
+
+### 12.7 Stratified 5-fold assignment (seed 925 451 915 = derive_seed(20261121, "cv", "cv_folds_v1"))
+
+| Fold | REAL | FAKE | Total |
+|---|---|---|---|
+| 0 | 10,000 | 10,000 | 20,000 |
+| 1 | 10,000 | 10,000 | 20,000 |
+| 2 | 10,000 | 10,000 | 20,000 |
+| 3 | 10,000 | 10,000 | 20,000 |
+| 4 | 10,000 | 10,000 | 20,000 |
+
+**Duplicate groups spanning folds:** 759 of 920 exact-duplicate groups (1,518 images) and 988 of
+1,212 near-duplicate components (2,032 images) span more than one fold. For those images an
+identical or near-identical copy can be in a fold's training partition while the other is in its
+validation partition. This can make CV estimates optimistic (≈ 0.8–1% of FAKE training images
+for exact copies). The approved stratified strategy is unchanged; a group-aware sensitivity
+analysis would be a separate proposal.
+
+### 12.8 Runtime and memory (reference laptop, n_jobs = 1)
+
+| Step | Wall (s) | CPU (s) | Peak RSS (MiB) |
+|---|---|---|---|
+| acquire (copy + CRC + extract 120k files) | 313.3 | 296.8 | 248 |
+| validate (decode 120k) | 661.4 | 106.1 | 245 |
+| index (hash + decode 120k) | 50.9 | 48.9 | 262 |
+| audit (train 100k) | 72.9 | 72.2 | 375 |
+| integrity | 11.8 | 11.7 | 223 |
+| folds | 0.3 | 0.3 | 211 |
+
+`validate` is I/O-bound on the first read of the freshly extracted files (wall ≫ CPU).
+
+### 12.9 Defect found and fixed during the real run
+
+The first import failed when renaming the 120,000-file extraction staging directory
+(`PermissionError [WinError 5]`, likely antivirus/indexer handles). The failure left a
+consistent state (no manifest, staging removed). Fix: retrying rename with backoff
+(commit `34dc4e6`, regression tests added). The second import succeeded.
+
+### 12.10 Artifact hashes (SHA-256 of `manifest.json`)
+
+| Artifact | Manifest SHA-256 |
+|---|---|
+| validation | `5d29134eebf4b82ab2a2e07b8b7cf284797cd52c3abaa5215de5811796cca92b` |
+| index | `425ffa133f0aa7639c4ca64548d9817272537b9440fcba33d73eb4f71085e1d9` |
+| audit | `1da7b1278090ba3e04b32fe1179d2efc98d7750ae8c8e2acb4e88830982bcfa6` |
+| integrity_procedure | `0e176863c2032854c74bf350ea564a19aa0e6e3525cfa9965c5ebc9e52ca772a` |
+| integrity | `c8f6b4afe12c7b6a56592b88d69f100dd3918e4d6d20c492591c2a4e7e43bc67` |
+| folds | `5ee42ac4e876aa413822fec9eee2a9cead2f767350f9c7a70e5811e13ad274c9` |
+
+Key files: `train_index.csv` `9cc95934…0e29d14`, `restricted/test_index.csv` `56de69f2…7d7bb41`,
+`folds.csv` `f32fce13…cf5fe19`.

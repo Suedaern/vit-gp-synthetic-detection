@@ -15,17 +15,17 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**PHASE 2 (data engineering) implemented, awaiting review.** The CIFAKE pipeline (acquisition,
-validation, indexing, training-only audit, cross-split integrity check, stratified folds) is
-built and tested on synthetic fixtures. **The official dataset has not been acquired yet**: no
-Kaggle credentials or archive were available. No model weights have been downloaded, no model has
-been trained and **no research results exist**.
+**PHASE 2 (data engineering) completed on the official CIFAKE dataset, awaiting review.**
+Validation passed (100,000 train / 20,000 test, all 32×32 RGB JPEG, 0 corrupted). The
+cross-split integrity check found 378 exact train/test duplicates (escalated for review; split
+unchanged). See [docs/dataset.md](docs/dataset.md) §12. No model weights have been downloaded,
+no model has been trained and **no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Requirements, architecture, protocol, risks | Approved with decisions |
 | 1 | Repository, packaging, configuration, tests, CI | Approved |
-| 2 | Dataset acquisition, validation, audit, folds | Implemented; real-data run pending dataset access |
+| 2 | Dataset acquisition, validation, audit, folds | Executed on real data; overlap review pending |
 | 3 | Frozen ViT feature extraction and caching | Not started |
 | 4 | Baselines, cross-validation, metrics, test guard | Not started |
 | 5 | GP, parsimony experiments, complexity analysis | Not started |
@@ -92,8 +92,9 @@ will be raised only after pilot measurements.
 
 ## Limitations (current)
 
-- The data pipeline exists but has not processed the official dataset yet. Feature extraction,
-  models and analyses are future phases.
+- CIFAKE contains 378 test images that exactly duplicate training images (1.9%) and 920
+  duplicate pairs inside the training FAKE class; these are documented benchmark limitations.
+  Feature extraction, models and analyses are future phases.
 - Dependencies were verified on Windows 10 only. Ubuntu is covered by the CI configuration, which
   has not been executed remotely.
 - gplearn exposes the fitted program only through private attributes. The dependency is pinned
