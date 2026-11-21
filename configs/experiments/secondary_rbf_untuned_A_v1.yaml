@@ -10,4 +10,4 @@ outer_folds: [0, 1, 2, 3, 4]
 inner_folds: 3
 repetitions: [0]
 mode: nested
-train_metrics: true
+train_metrics: false   # PHASE 6A: kernel prediction on 80k training rows ~20 min; diagnostic only

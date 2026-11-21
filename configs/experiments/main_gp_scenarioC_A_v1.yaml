@@ -1,0 +1,13 @@
+# PROPOSED (PHASE 6A, Scenario C). Frozen only on explicit approval; not executed.
+name: main_gp_scenarioC_A_v1
+kind: main
+description: >-
+  Scenario C GP, Protocol A (primary): nested CV, 5 outer x 3 inner folds, 4 parsimony candidates selected by mean inner ROC-AUC, one refit per outer fold, repetition 0 (GP seed 0).
+protocol: A
+families:
+  gp: {search: configs/search/gp_scenario_c.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0, 1, 2, 3, 4]
+inner_folds: 3
+repetitions: [0]
+mode: nested
+train_metrics: true

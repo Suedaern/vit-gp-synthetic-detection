@@ -10,8 +10,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-4 approved. PHASE 5 (GP) implemented with pilots; the unified main
-  experiment design awaits explicit approval. PHASE 6 not approved.
+- Current status: PHASES 0-5 approved. PHASE 6A (protocol finalization) complete: Scenario C
+  proposed in `docs/protocol.md`, **not frozen, not executed**. Main experiments need explicit approval.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -62,6 +62,15 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
   custom fitness, no gplearn modification. `FAILED_NONFINITE` units are failures, never results.
 - `input_scale` is a diagnostic option (default 1.0); its use in main experiments needs approval.
 - `grid_evaluation` outer scores are descriptive only and must never be used for selection.
+- `audit_rows` (population audit) is diagnostic only; enabling it in main experiments needs approval.
+
+### Protocol rules (PHASE 6A)
+
+- The main matrix is `configs/scenarios/scenario_c_v1.yaml` + `docs/protocol.md` once approved and
+  frozen; regenerate `docs/protocol/matrix_*.{csv,json}` with `vitgp eval matrix` after any config
+  change, and run `vitgp eval freeze-check` before the first main run.
+- No setting may be changed on the basis of outer-fold scores (including sweep scores) after the freeze.
+- Never replace a failed seed; `FAILED_NONFINITE` units are re-run once and then reported as failures.
 
 ### Evaluation rules (PHASE 4)
 
@@ -147,4 +156,4 @@ python -m pytest --cov --cov-report=term-missing     # coverage must stay >= 90 
 
 `docs/requirements.md`, `docs/architecture.md`, `docs/experiment_protocol.md`,
 `docs/technical_decisions.md`, `docs/risk_analysis.md`, `docs/implementation_roadmap.md`,
-`docs/compatibility_report.md`, `docs/setup.md`. Keep them consistent with the code.
+`docs/compatibility_report.md`, `docs/setup.md`, `docs/protocol.md`, `docs/deviations.md`. Keep them consistent with the code.

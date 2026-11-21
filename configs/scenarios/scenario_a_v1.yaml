@@ -1,0 +1,14 @@
+# PHASE 5 Scenario A (strong GP search; 5 seeds multiply the whole nested search). Comparison only.
+name: scenario_a_v1
+description: GP pop 1000 x 40 generations, 6 parsimony candidates, nested CV with 5 GP seeds per protocol (search repeated per seed), descriptive sweeps on A and C.
+estimates: configs/scenarios/estimates_v1.yaml
+ledger_entries_at_freeze: 6
+experiments:
+  - {path: configs/experiments/main_protocol_A_v1.yaml}
+  - {path: configs/experiments/main_protocol_C_v1.yaml}
+  - {path: configs/experiments/main_gp_scenarioA_A_v1.yaml}
+  - {path: configs/experiments/main_gp_scenarioA_C_v1.yaml}
+  - {path: configs/experiments/sweep_gp_scenarioA_A_v1.yaml}
+  - {path: configs/experiments/sweep_gp_scenarioA_C_v1.yaml}
+  - {path: configs/experiments/seed_study_baselines_A_v1.yaml}
+  - {path: configs/experiments/secondary_rbf_untuned_A_v1.yaml, optional: true}

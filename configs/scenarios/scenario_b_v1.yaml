@@ -1,0 +1,13 @@
+# PHASE 5 Scenario B (laptop budget). Comparison only: only 3 GP seeds on Protocol A, 1 on C.
+name: scenario_b_v1
+description: GP pop 500 x 30 generations, 4 parsimony candidates, nested CV with 3 GP seeds (A) and 1 seed (C), sweep on A with 3 seeds.
+estimates: configs/scenarios/estimates_v1.yaml
+ledger_entries_at_freeze: 6
+experiments:
+  - {path: configs/experiments/main_protocol_A_v1.yaml}
+  - {path: configs/experiments/main_protocol_C_v1.yaml}
+  - {path: configs/experiments/main_gp_scenarioB_A_v1.yaml}
+  - {path: configs/experiments/main_gp_scenarioB_C_v1.yaml}
+  - {path: configs/experiments/sweep_gp_scenarioB_A_v1.yaml}
+  - {path: configs/experiments/seed_study_baselines_A_v1.yaml}
+  - {path: configs/experiments/secondary_rbf_untuned_A_v1.yaml, optional: true}

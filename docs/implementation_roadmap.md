@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASES 0-4 approved (2026-11-21). PHASE 5 implemented with pilots; unified main design
-awaits approval. Each phase requires explicit approval.
+Status: PHASES 0-5 approved (2026-11-21). PHASE 6A (protocol finalization) complete; Scenario C
+awaits approval and freeze (`docs/protocol.md`). Each phase requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -148,6 +148,10 @@ The test guard for final evaluation is deferred to PHASE 7 (no test access in PH
 
 ## PHASE 6 — Orchestration, repeated seeds, profiling, result tracking
 
+**PHASE 6A delivered (protocol finalization, nothing executed):** Scenario C configs, scenario and
+estimate files, `vitgp eval matrix` / `vitgp eval freeze-check`, GP population audit (opt-in),
+pre-registration `docs/protocol.md`, `docs/deviations.md`.
+
 **Deliverables:** experiment orchestrator (expand experiment config → list of run specs → execute with skip-completed/retry-failed); subprocess isolation for measured fits; hardened memory monitor (children, OS peak counters, CUDA); results index and aggregation; resource guards.
 
 **Acceptance criteria:**
@@ -205,6 +209,8 @@ The test guard for final evaluation is deferred to PHASE 7 (no test access in PH
 3. DECIDED (no remote repository). Former question: whether to create a remote repository so that CI can actually run.
 
 ## Revision history
+
+- 2026-11-21 (PHASE 6A): protocol finalization; Scenario C proposed.
 
 - 2026-11-21 (PHASE 5): GP implemented; collapse finding; Scenario A/B proposal.
 

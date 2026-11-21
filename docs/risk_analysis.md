@@ -101,7 +101,9 @@ Status: PHASE 0 approved with decisions; updated after PHASE 1 (2026-11-21). Lik
 | R-P2 | Bloat at low parsimony raises cost ~2× and makes runtimes seed-dependent | measured multipliers; per-unit stop condition (3× estimate) |
 | R-P3 | Pilot-informed GP settings (tournament 3, input scale) introduce mild optimistic bias in CV | documented; locked test set is the unbiased estimate |
 | R-P4 | GP may be under-optimised at laptop budgets (pilot val ROC-AUC 0.85-0.88 vs baselines 0.97-0.99) | budget stated explicitly; Scenario A offers a stronger search |
-| R-P5 | Inf program outputs pass fitness checks (finite clipped loss) | final program outputs checked; limitation documented |
+| R-P5 | Inf program outputs pass fitness checks (finite clipped loss) | final program outputs checked; opt-in population audit + acceptance criterion (`docs/protocol.md` §8) |
+| R-P6 | Selection variability across GP seeds not estimated (Scenario C) | stated limitation; Scenario A would estimate it at ~6x cost |
+| R-P7 | Laptop thermal throttling / crashes during ~50-125 h of runs | unit-level atomic checkpoints, resumable sessions, stop conditions (`docs/protocol.md` §9) |
 
 ## 7. Interpretation limitations
 

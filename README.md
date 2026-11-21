@@ -15,11 +15,10 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**PHASE 5 (GP implementation and feasibility) completed, awaiting review.** A fail-closed GP
-classifier (gplearn, unmodified) is integrated into the nested-CV framework; feasibility pilots
-(training data only, exploratory) and a unified main-experiment proposal with two budget scenarios
-exist ([docs/gp.md](docs/gp.md)). No main experiment has been run, no test data has been used and
-**no research results exist**.
+**PHASE 6A (experimental protocol finalization) completed, awaiting review.** The proposed
+main-experiment matrix (Scenario C), its per-unit matrix, budget and pre-registered analysis are in
+[docs/protocol.md](docs/protocol.md). Nothing is frozen or executed: no main experiment has been run,
+no test data has been used and **no research results exist**.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -28,8 +27,8 @@ exist ([docs/gp.md](docs/gp.md)). No main experiment has been run, no test data 
 | 2 | Dataset acquisition, validation, audit, folds | Approved (overlap accepted as documented limitation) |
 | 3 | Frozen ViT feature extraction and caching | Approved |
 | 4 | Baselines, cross-validation, metrics, test guard | Approved (main matrix deferred) |
-| 5 | GP, parsimony experiments, complexity analysis | Implemented + pilots; main design awaits approval |
-| 6 | Orchestration, profiling, result tracking | Not started |
+| 5 | GP, parsimony experiments, complexity analysis | Approved (implementation + pilots) |
+| 6 | Orchestration, profiling, result tracking | 6A protocol proposed; main runs await approval |
 | 7 | Statistical analysis, final test, reports | Not started |
 
 What exists now: typed configuration with deterministic hashing, name-based seed derivation,
@@ -121,6 +120,8 @@ will be raised only after pilot measurements.
 - [Feature extraction](docs/features.md)
 - [Baseline evaluation](docs/evaluation.md)
 - [Genetic programming](docs/gp.md)
+- [Main-experiment protocol (pre-registration)](docs/protocol.md)
+- [Methodological deviations](docs/deviations.md)
 - [Setup](docs/setup.md)
 
 ## Methodological commitments

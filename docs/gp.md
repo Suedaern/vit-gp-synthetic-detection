@@ -69,6 +69,13 @@ Values are never replaced.
 satisfied: detection, fail-closed reporting and the selection property are demonstrated by tests,
 with the limitations above.
 
+**Candidate outputs (PHASE 6A review).** The mechanism guarantees finite fitness in selection and
+valid reported programs, *not* finite outputs of every candidate: gplearn's clipped log loss gives
+±inf outputs a finite fitness. The opt-in population audit (`audit_rows`, default 0) records per
+generation the number of programs with non-finite or saturated (|f| > 34.54) outputs on a fixed
+seeded subsample of training rows; evolution is bitwise unchanged and the overhead is about 2 %.
+Acceptance criterion and approval status: `docs/protocol.md` §8.
+
 ## 4. Complexity and history recorded per fit
 
 Expression string, node count, depth, distinct embedding dimensions (indices), constants, raw and
@@ -184,6 +191,9 @@ Limitations: the hyperparameters are not tuned, so results are **not equivalent*
 baselines and are reported separately. No nested RBF search is proposed.
 
 ## 8. Unified main experiment proposal (requires approval; nothing frozen or run)
+
+> Superseded in PHASE 6A by Scenario C (`docs/protocol.md`); the runtime model there
+> (`configs/scenarios/estimates_v1.yaml`) replaces the estimates below (Scenario A: 290 h, B: 51 h).
 
 ### 8.1 Hypotheses (directional expectations are not assumed to hold)
 
