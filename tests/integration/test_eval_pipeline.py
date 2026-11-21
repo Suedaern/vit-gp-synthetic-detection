@@ -243,3 +243,113 @@ def test_worker_execute_in_process(project) -> None:
     tampered = {**spec, "fold_manifest_sha256": "0" * 64}
     with pytest.raises(RuntimeError, match="fold manifest"):
         execute(root, tampered, unit)
+
+
+GP_SEARCH = {
+    "family": "gp",
+    "strategy": "grid",
+    "seed_name": "t_gp",
+    "fixed": {"population_size": 20, "generations": 3, "tournament_size": 5},
+    "space": {"parsimony_coefficient": [0.0, 0.01]},
+}
+
+
+def _gp_search(root: Path) -> str:
+    path = root / "configs" / "search" / "gp.yaml"
+    path.write_text(yaml.safe_dump(GP_SEARCH), encoding="utf-8")
+    return "configs/search/gp.yaml"
+
+
+def test_gp_grid_evaluation_pilot(project, capsys) -> None:
+    root, cache_id, _ = project
+    exp = experiment(
+        root,
+        "t_gp_grid",
+        families={"gp": {"search": _gp_search(root)}},
+        outer_folds=[0],
+        mode="grid_evaluation",
+        train_metrics=True,
+    )
+    assert ev(root, cache_id, "run", exp) == EXIT_OK
+    units = sorted((experiment_dir(root, "t_gp_grid") / "units").glob("*.json"))
+    assert [u.stem for u in units] == ["gp__c0__f0__r0__nall", "gp__c1__f0__r0__nall"]
+    payload = json.loads(units[1].read_text(encoding="utf-8"))["payload"]
+    assert payload["selected_params"]["parsimony_coefficient"] == 0.01
+    diag = payload["outer"]["diagnostics"]
+    assert diag["generations_completed"] == 3
+    assert len(diag["history"]) == 3
+    assert diag["node_count"] >= 1
+    assert "train_metrics" in payload["outer"]
+
+
+def test_gp_nested_protocol_c(project, capsys) -> None:
+    root, cache_id, _ = project
+    exp = experiment(
+        root,
+        "t_gp_nested_C",
+        protocol="C",
+        families={"gp": {"search": _gp_search(root)}},
+        outer_folds=[0],
+    )
+    assert ev(root, cache_id, "run", exp) == EXIT_OK
+    unit = next((experiment_dir(root, "t_gp_nested_C") / "units").glob("*.json"))
+    payload = json.loads(unit.read_text(encoding="utf-8"))["payload"]
+    assert payload["n_candidates"] == 2
+    assert payload["n_fits"] == 2 * 2 + 1
+
+
+def test_seed_study_reuses_selected_configuration(project, capsys) -> None:
+    root, cache_id, _ = project
+    fams = {"rf": {"search": "configs/search/rf.yaml"}}
+    base = experiment(root, "t_seed_base", families=fams, outer_folds=[0, 1])
+    study = root / "configs" / "experiments" / "t_seed_study.yaml"
+    spec = {
+        "name": "t_seed_study",
+        "kind": "pilot",
+        "description": "seed study",
+        "protocol": "A",
+        "families": fams,
+        "outer_folds": [0, 1],
+        "inner_folds": 2,
+        "repetitions": [1, 2],
+        "mode": "seed_study",
+        "selection_source": base.relative_to(root).as_posix(),
+    }
+    study.write_text(yaml.safe_dump(spec), encoding="utf-8")
+    assert ev(root, cache_id, "plan", study) != EXIT_OK  # source not run yet
+    assert "run it first" in capsys.readouterr().err
+    assert ev(root, cache_id, "run", base) == EXIT_OK
+    assert ev(root, cache_id, "run", study) == EXIT_OK
+    base_units = {
+        u.stem: json.loads(u.read_text(encoding="utf-8"))["payload"]
+        for u in (experiment_dir(root, "t_seed_base") / "units").glob("*.json")
+    }
+    study_units = [
+        json.loads(u.read_text(encoding="utf-8"))["payload"]
+        for u in (experiment_dir(root, "t_seed_study") / "units").glob("*.json")
+    ]
+    assert len(study_units) == 4  # 2 folds x 2 repetitions
+    for payload in study_units:
+        source = base_units[f"rf__f{payload['outer_fold']}__r0__nall"]
+        assert payload["selected_params"] == source["selected_params"]  # selection preserved
+        assert payload["model_seed"] != source["model_seed"]  # independent training seed
+        assert payload["n_outer_val"] == source["n_outer_val"]  # same outer partition
+
+
+def test_worker_nonfinite_failure_is_categorised(project, monkeypatch) -> None:
+    root, _, _ = project
+    from gplearn import _program as gp_program
+
+    from vitgp.evaluation.worker import EXIT_NONFINITE
+    from vitgp.evaluation.worker import main as worker_main
+
+    exp_dir = experiment_dir(root, "t_gp_grid")
+    monkeypatch.setattr(gp_program._Program, "raw_fitness", lambda self, X, y, w: float("nan"))
+    out = exp_dir / "manual_out" / "result.json"
+    out.parent.mkdir(exist_ok=True)
+    code = worker_main([str(root), str(exp_dir), "gp__c0__f0__r0__nall", str(out)])
+    assert code == EXIT_NONFINITE
+    assert not out.exists()  # never a completed result
+    failure = json.loads((out.parent / "failure.json").read_text(encoding="utf-8"))
+    assert failure["category"] == "FAILED_NONFINITE"
+    assert failure["generation"] == 1

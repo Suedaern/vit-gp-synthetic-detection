@@ -354,7 +354,7 @@ def test_experiment_config_validation() -> None:
         {**base, "outer_folds": [0, 0]},
         {**base, "kind": "main", "train_subsample": [1000]},
         {**base, "inner_folds": 1},
-        {**base, "families": {"gp": {"search": "x"}}},
+        {**base, "families": {"gbm": {"search": "x"}}},
     ):
         with pytest.raises(ValueError, match="validation error"):
             ex.ExperimentConfig.model_validate(bad)
