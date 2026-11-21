@@ -232,3 +232,16 @@ def test_fitted_model_keeps_only_the_selected_program(data) -> None:
     np.testing.assert_array_equal(
         pickle.loads(pickle.dumps(model)).predict(data[0]), model.predict(data[0])
     )
+
+
+def test_input_scale_diagnostic_is_opt_in(data) -> None:
+    X, y = data
+    default = build_pipeline("gp", {"population_size": 20, "generations": 1}, seed=0)
+    assert [n for n, _ in default.steps] == ["scale", "model"]
+    scaled = build_pipeline(
+        "gp", {"population_size": 20, "generations": 1, "input_scale": 0.1}, seed=0
+    )
+    assert [n for n, _ in scaled.steps] == ["scale", "input_scale", "model"]
+    scaled.fit(X, y)
+    np.testing.assert_allclose(scaled[:-1].transform(X), default[:-1].fit(X).transform(X) * 0.1)
+    assert pickle.loads(pickle.dumps(scaled)).predict(X).shape == (len(y),)

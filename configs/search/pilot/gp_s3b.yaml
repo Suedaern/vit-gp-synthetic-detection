@@ -1,0 +1,14 @@
+# PILOT ONLY (S3b diagnostic). Tests whether approved evolutionary settings (tournament size)
+# or the output scale (input_scale, diagnostic only) escape the collapse seen in S3.
+family: gp
+strategy: grid
+seed_name: pilot_gp_s3b
+fixed:
+  population_size: 1000
+  generations: 40
+  init_depth: [2, 6]
+  standardize: true
+space:
+  parsimony_coefficient: [0.0, 0.001]
+  tournament_size: [3, 20]
+  input_scale: [1.0, 0.1]

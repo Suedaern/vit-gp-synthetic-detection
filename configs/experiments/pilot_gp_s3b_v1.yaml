@@ -1,0 +1,14 @@
+name: pilot_gp_s3b_v1
+kind: pilot
+description: >-
+  GP S3b diagnostic (n = 16000, pop 1000, 40 generations): parsimony {0, 0.001} x tournament
+  {3, 20} x input_scale {1.0, 0.1 (diagnostic)}. Exploratory only; never research evidence.
+protocol: A
+families:
+  gp: {search: configs/search/pilot/gp_s3b.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [16000]
+mode: grid_evaluation
+train_metrics: true

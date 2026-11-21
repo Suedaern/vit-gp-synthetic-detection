@@ -29,7 +29,7 @@ import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
 from sklearn.svm import SVC, LinearSVC
 
 Builder = Callable[[Mapping[str, Any], int, int], Pipeline]
@@ -45,6 +45,7 @@ _GP_KEYS = {
     "population_size", "generations", "tournament_size", "init_depth", "init_method",
     "parsimony_coefficient", "p_crossover", "p_subtree_mutation", "p_hoist_mutation",
     "p_point_mutation", "p_point_replace", "max_samples", "const_range", "standardize",
+    "input_scale",
 }  # fmt: skip
 
 
@@ -84,12 +85,24 @@ def build_gp(params: Mapping[str, Any], seed: int, n_jobs: int = 1) -> Pipeline:
 
     p = _check(params, _GP_KEYS, "gp")
     standardize = bool(p.pop("standardize", True))
+    # DIAGNOSTIC (PHASE 5 pilot S3b): constant factor applied after optional standardisation to
+    # test the output-scale mechanism of the log-loss landscape. Default 1.0 = primary design.
+    input_scale = float(p.pop("input_scale", 1.0))
     for key in ("init_depth", "const_range"):
         if key in p:
             p[key] = tuple(p[key])
     model = MonitoredSymbolicClassifier(random_state=seed, n_jobs=n_jobs, **p)
-    steps = [("scale", StandardScaler())] if standardize else []
+    steps: list = [("scale", StandardScaler())] if standardize else []
+    if input_scale != 1.0:
+        steps.append(
+            ("input_scale", FunctionTransformer(_multiply, kw_args={"factor": input_scale}))
+        )
     return Pipeline([*steps, ("model", model)])
+
+
+def _multiply(X: np.ndarray, factor: float) -> np.ndarray:
+    """Stateless constant rescaling (top-level so pipelines stay picklable)."""
+    return np.asarray(X) * factor
 
 
 REGISTRY: dict[str, Builder] = {
