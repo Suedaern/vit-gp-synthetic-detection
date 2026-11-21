@@ -1,0 +1,15 @@
+name: pilot_nested_A_v1
+kind: pilot
+description: >-
+  Stage B pilot. Full nested-CV machinery (3 inner folds) on a stratified 8,000-image
+  subsample of the Protocol A outer-fold-0 training partition, evaluated on the full outer
+  validation fold. Timing points for scaling. Exploratory only.
+protocol: A
+families:
+  linear_svm: {search: configs/search/pilot/linear_svm_small.yaml, n_jobs: 1, blas_threads: 1}
+  mlp: {search: configs/search/pilot/mlp_small.yaml, n_jobs: 1, blas_threads: 4}
+  rf: {search: configs/search/pilot/rf_small.yaml, n_jobs: 4, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [8000]

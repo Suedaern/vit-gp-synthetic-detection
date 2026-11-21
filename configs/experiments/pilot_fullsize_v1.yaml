@@ -1,0 +1,14 @@
+name: pilot_fullsize_v1
+kind: pilot
+description: >-
+  Stage B pilot. One fixed configuration per family, Protocol A outer fold 0, full outer
+  training partition (80,000). Measures per-fit cost, memory and convergence at real scale.
+  Exploratory only; never research evidence.
+protocol: A
+families:
+  linear_svm: {search: configs/search/pilot/linear_svm_fixed.yaml, n_jobs: 1, blas_threads: 1}
+  mlp: {search: configs/search/pilot/mlp_fixed.yaml, n_jobs: 1, blas_threads: 4}
+  rf: {search: configs/search/pilot/rf_fixed.yaml, n_jobs: 4, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]

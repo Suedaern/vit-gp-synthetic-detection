@@ -1,0 +1,14 @@
+name: pilot_nested_C_v1
+kind: pilot
+description: >-
+  Stage B pilot. As pilot_nested_A_v1 but Protocol C (group-aware outer and inner folds,
+  duplicate groups kept whole in the subsample). Exploratory only.
+protocol: C
+families:
+  linear_svm: {search: configs/search/pilot/linear_svm_small.yaml, n_jobs: 1, blas_threads: 1}
+  mlp: {search: configs/search/pilot/mlp_small.yaml, n_jobs: 1, blas_threads: 4}
+  rf: {search: configs/search/pilot/rf_small.yaml, n_jobs: 4, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [8000]

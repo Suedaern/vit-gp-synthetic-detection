@@ -1,0 +1,14 @@
+name: pilot_rbf_feasibility_v1
+kind: pilot
+description: >-
+  Stage B RBF SVM feasibility study. Stratified training-only subsets of the Protocol A
+  outer-fold-0 training partition; evaluation on the full outer validation fold (20,000).
+  Measures fit time, inference time, memory and scaling. Subset-trained scores are NOT
+  comparable with full-data baselines. Exploratory only.
+protocol: A
+families:
+  rbf_svm: {search: configs/search/pilot/rbf_svm_fixed.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [2000, 4000, 8000, 16000]

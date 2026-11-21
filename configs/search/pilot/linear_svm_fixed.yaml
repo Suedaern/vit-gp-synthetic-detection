@@ -1,0 +1,9 @@
+# PILOT ONLY: LinearSVC (primal) at C = 1.
+family: linear_svm
+strategy: grid
+seed_name: pilot_lsvm_fixed_v1
+fixed:
+  max_iter: 5000
+  tol: 1.0e-4
+space:
+  C: [1.0]

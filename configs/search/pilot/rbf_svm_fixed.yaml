@@ -1,0 +1,9 @@
+# PILOT ONLY: RBF SVM feasibility (scikit-learn SVC, libsvm, single-threaded).
+family: rbf_svm
+strategy: grid
+seed_name: pilot_rbf_fixed_v1
+fixed:
+  gamma: scale
+  cache_size: 1000
+space:
+  C: [1.0]

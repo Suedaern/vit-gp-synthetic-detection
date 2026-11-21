@@ -1,0 +1,15 @@
+# PILOT ONLY: small grid to exercise nested selection.
+family: mlp
+strategy: grid
+seed_name: pilot_mlp_small_v1
+fixed:
+  activation: relu
+  learning_rate_init: 1.0e-3
+  batch_size: 256
+  max_iter: 200
+  early_stopping: true
+  validation_fraction: 0.1
+  n_iter_no_change: 10
+space:
+  hidden_layer_sizes: [[128], [256]]
+  alpha: [1.0e-4, 1.0e-3]

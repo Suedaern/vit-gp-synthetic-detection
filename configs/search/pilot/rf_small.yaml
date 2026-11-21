@@ -1,0 +1,9 @@
+# PILOT ONLY: small grid to exercise nested selection.
+family: rf
+strategy: grid
+seed_name: pilot_rf_small_v1
+fixed:
+  n_estimators: 100
+  max_features: sqrt
+space:
+  min_samples_leaf: [1, 5]

@@ -1,0 +1,9 @@
+# PILOT ONLY: small grid to exercise nested selection.
+family: linear_svm
+strategy: grid
+seed_name: pilot_lsvm_small_v1
+fixed:
+  max_iter: 5000
+  tol: 1.0e-4
+space:
+  C: [0.01, 0.1, 1.0]
