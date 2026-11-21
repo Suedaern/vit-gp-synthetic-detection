@@ -1,0 +1,14 @@
+name: pilot_gp_s5_v1
+kind: pilot
+description: >-
+  GP S5: full outer training partition (80,000), pop 500, 10 generations. Exploratory only;
+  never research evidence. Training data only.
+protocol: A
+families:
+  gp: {search: configs/search/pilot/gp_s5.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [null]
+mode: grid_evaluation
+train_metrics: true

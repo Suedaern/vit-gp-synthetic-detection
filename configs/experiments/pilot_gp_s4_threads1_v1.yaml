@@ -1,0 +1,14 @@
+name: pilot_gp_s4_threads1_v1
+kind: pilot
+description: >-
+  GP S4: n_jobs = 1 (n = 16000, pop 1000, 5 generations). Exploratory only;
+  never research evidence. Training data only.
+protocol: A
+families:
+  gp: {search: configs/search/pilot/gp_s4.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [16000]
+mode: grid_evaluation
+train_metrics: true

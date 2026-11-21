@@ -1,0 +1,14 @@
+name: pilot_gp_s6_C_v1
+kind: pilot
+description: >-
+  GP S6: nested CV machinery on real data, Protocol C (n = 4000). Exploratory only;
+  never research evidence. Training data only.
+protocol: C
+families:
+  gp: {search: configs/search/pilot/gp_s6.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0]
+inner_folds: 3
+repetitions: [0]
+train_subsample: [4000]
+mode: nested
+train_metrics: true

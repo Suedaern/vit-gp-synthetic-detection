@@ -1,0 +1,12 @@
+# PILOT ONLY (S1 scaling in n). Approved function set and log-loss fitness are fixed in code.
+family: gp
+strategy: grid
+seed_name: pilot_gp_s1
+fixed:
+  tournament_size: 20
+  init_depth: [2, 6]
+  standardize: true
+  population_size: 200
+  generations: 10
+space:
+  parsimony_coefficient: [0.001]

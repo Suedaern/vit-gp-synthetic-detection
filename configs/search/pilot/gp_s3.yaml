@@ -1,0 +1,12 @@
+# PILOT ONLY (S3 parsimony x standardisation). Approved function set and log-loss fitness are fixed in code.
+family: gp
+strategy: grid
+seed_name: pilot_gp_s3
+fixed:
+  tournament_size: 20
+  init_depth: [2, 6]
+  population_size: 500
+  generations: 30
+space:
+  parsimony_coefficient: [0.0, 0.0001, 0.0003, 0.001, 0.003, 0.01]
+  standardize: [true, false]
