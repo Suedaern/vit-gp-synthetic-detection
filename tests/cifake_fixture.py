@@ -105,3 +105,36 @@ def make_archive(base: Path, name: str = "archive.zip", **tree_kwargs) -> Path:
     src = base / f"src-{name}"
     make_tree(src, **tree_kwargs)
     return make_zip(src, base / name)
+
+
+TINY_REVISION = "3f49326eb077187dfe1c2a2bb15fbd74e6ab91e3"
+
+
+def install_tiny_checkpoint(root: Path) -> Path:
+    """Write a tiny 224x224 ViT where the pinned checkpoint would live (no download)."""
+    import json
+
+    import torch
+    from transformers import ViTConfig, ViTImageProcessorPil, ViTModel
+
+    from vitgp.utils.hashing import file_digest
+
+    target = root / "data/models/huggingface/google--vit-base-patch16-224" / TINY_REVISION
+    torch.manual_seed(0)
+    config = ViTConfig(
+        hidden_size=32,
+        num_hidden_layers=1,
+        num_attention_heads=2,
+        intermediate_size=64,
+        image_size=224,
+        patch_size=16,
+    )
+    ViTModel(config, add_pooling_layer=False).save_pretrained(target)
+    ViTImageProcessorPil(size={"height": 224, "width": 224}, resample=2).save_pretrained(target)
+    files = {}
+    for name in ("config.json", "preprocessor_config.json", "model.safetensors"):
+        digest = file_digest(target / name)
+        files[name] = {"sha256": digest.sha256, "size_bytes": digest.size_bytes}
+    manifest = {"repo_id": "google/vit-base-patch16-224", "revision": TINY_REVISION, "files": files}
+    (target / "checkpoint_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return target

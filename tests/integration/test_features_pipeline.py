@@ -8,11 +8,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from cifake_fixture import make_archive, make_project
+from cifake_fixture import install_tiny_checkpoint, make_archive, make_project
 from vitgp.cli import EXIT_OK, EXIT_REVIEW_REQUIRED, EXIT_VITGP, main
 from vitgp.data.acquire import CREDENTIAL_ENV_VARS
 from vitgp.data.restricted import read_ledger
-from vitgp.utils.hashing import file_digest
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("transformers")
@@ -27,35 +26,6 @@ def _isolate(monkeypatch, tmp_path: Path):
     import vitgp.features.commands as commands
 
     monkeypatch.setattr(commands, "EMBED_DIM", 32)  # tiny model hidden size
-
-
-def install_tiny_checkpoint(root: Path) -> Path:
-    """Write a tiny 224x224 ViT where the pinned checkpoint would live, with a manifest."""
-    from transformers import ViTConfig, ViTImageProcessorPil, ViTModel
-
-    target = root / "data/models/huggingface/google--vit-base-patch16-224" / REVISION
-    torch.manual_seed(0)
-    config = ViTConfig(
-        hidden_size=32,
-        num_hidden_layers=1,
-        num_attention_heads=2,
-        intermediate_size=64,
-        image_size=224,
-        patch_size=16,
-    )
-    ViTModel(config, add_pooling_layer=False).save_pretrained(target)
-    ViTImageProcessorPil(size={"height": 224, "width": 224}, resample=2).save_pretrained(target)
-    files = {}
-    for name in ("config.json", "preprocessor_config.json", "model.safetensors"):
-        digest = file_digest(target / name)
-        files[name] = {"sha256": digest.sha256, "size_bytes": digest.size_bytes}
-    (target / "checkpoint_manifest.json").write_text(
-        json.dumps(
-            {"repo_id": "google/vit-base-patch16-224", "revision": REVISION, "files": files}
-        ),
-        encoding="utf-8",
-    )
-    return target
 
 
 def run(root: Path, *args: str) -> int:
