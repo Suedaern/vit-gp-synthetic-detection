@@ -1,0 +1,77 @@
+{
+  "data_artifacts": {
+    "archive_sha256": "1839206c1462371f5c885eda1660b448ea7abf52ee81fcc71e5e4651a4a11389",
+    "dataset_id": "1839206c1462371f",
+    "embeddings_train": "519a10f1f085e912b848d672171cd212c541166c7c4a88a8986027c743f76e58",
+    "folds": "5ee42ac4e876aa413822fec9eee2a9cead2f767350f9c7a70e5811e13ad274c9",
+    "group_folds": "f54c626f64e4d5f9216f5f8d935c3d644df9c0f63b1c852ffb4a1e0b9814c207",
+    "index": "425ffa133f0aa7639c4ca64548d9817272537b9440fcba33d73eb4f71085e1d9"
+  },
+  "experiment_ids": {
+    "main_gp_scenarioC_A_v1": "main_gp_scenarioC_A_v1-907bcb6eb8",
+    "main_gp_scenarioC_C_v1": "main_gp_scenarioC_C_v1-5c6fd57819",
+    "main_protocol_A_v1": "main_protocol_A_v1-ed118dc98e",
+    "main_protocol_C_v1": "main_protocol_C_v1-57e5c4258c",
+    "secondary_rbf_untuned_A_v1": "secondary_rbf_untuned_A_v1-0e5808b226",
+    "seed_study_baselines_A_v1": "seed_study (resolved after its source completes)",
+    "seed_study_gp_scenarioC_A_v1": "seed_study (resolved after its source completes)",
+    "seed_study_gp_scenarioC_C_v1": "seed_study (resolved after its source completes)",
+    "sweep_gp_scenarioC_A_v1": "sweep_gp_scenarioC_A_v1-9f1b9a71f6"
+  },
+  "experiments": [
+    "configs/experiments/main_protocol_A_v1.yaml",
+    "configs/experiments/main_gp_scenarioC_A_v1.yaml",
+    "configs/experiments/sweep_gp_scenarioC_A_v1.yaml",
+    "configs/experiments/seed_study_gp_scenarioC_A_v1.yaml",
+    "configs/experiments/seed_study_baselines_A_v1.yaml",
+    "configs/experiments/main_protocol_C_v1.yaml",
+    "configs/experiments/main_gp_scenarioC_C_v1.yaml",
+    "configs/experiments/seed_study_gp_scenarioC_C_v1.yaml",
+    "configs/experiments/secondary_rbf_untuned_A_v1.yaml"
+  ],
+  "files": {
+    "configs/default.yaml": "aab532ef225a9493000340972afc300046aa4a1b778172ee6f5f3ddfc7b5b493",
+    "configs/experiments/main_gp_scenarioC_A_v1.yaml": "649f9e889b2dc9077b979f4e9e90d584937b86f860b0533c2e3c29e986acd1d9",
+    "configs/experiments/main_gp_scenarioC_C_v1.yaml": "368ed3fadff16b9ac69b2cf35645a3c9a73c49df49daee0fcfd7f7ca668fcdfb",
+    "configs/experiments/main_protocol_A_v1.yaml": "7c6b7ae486b0d2fd4c2f4af0fc92d0b6b49ad2fc033f971289cc2dbe1b3c2216",
+    "configs/experiments/main_protocol_C_v1.yaml": "d93c3c03ff43785330c5b86811c9fcc5c03f5eb5a9b60632eb5d90ab329b5c22",
+    "configs/experiments/secondary_rbf_untuned_A_v1.yaml": "dc613c3735f04cb26313a37e2f908968cddd4affe38e74ee843d49fba83b06fb",
+    "configs/experiments/seed_study_baselines_A_v1.yaml": "0e03f1045541a1a3a16ba37428e0923a21764c529eecc0fa8e7f8adccd20b00d",
+    "configs/experiments/seed_study_gp_scenarioC_A_v1.yaml": "4a6e4839c8289593285a3fe1f50566e254902335c5f06ff6619bf2c35f63c756",
+    "configs/experiments/seed_study_gp_scenarioC_C_v1.yaml": "ce963b891b49f0bdd96d7a62f6c514c3f9556a46b91bf8debdd97374d377afda",
+    "configs/experiments/sweep_gp_scenarioC_A_v1.yaml": "2146ea4993dca185824747ab4a6435c4cb3cf58e62779c5e22521e4319fecd1e",
+    "configs/scenarios/estimates_v1.yaml": "cd77e11f4a3fd75e4f9c5fc2632ea2de30c6e51d27a9af87477b4564ed67a00c",
+    "configs/scenarios/scenario_c_v1.yaml": "cbdb40b80219c892096eddd506140c7a60061869feda83155a98e4b244b18e68",
+    "configs/search/gp_scenario_c.yaml": "fef9c76a4314c7230cab9d9ba35c46c05580e00c10951a0f38eba465609eb5c4",
+    "configs/search/linear_svm.yaml": "57a7d4a1f5463ba6e2ed4fe5e8e6722ede21b8dd045ad3ab6a7d013a99e5ea22",
+    "configs/search/mlp.yaml": "eec81acdff08996d4a6837aff8784077cb0cb893ad1fa063d00509cc5fabd28f",
+    "configs/search/rbf_svm_secondary.yaml": "dd92bd2efc02f72c2c7479f8c7112e52f19fb700fc7f222e2699b6a79b00e0b5",
+    "configs/search/rf.yaml": "6ca4f2d46e362f3619735f56aac84df3ad9ac2d584d3800353d99cbcd072f28a",
+    "docs/deviations.md": "88045775c2baa764692b73e9e29b9623e374ffd6f4197559893ccb2a1edaed0f",
+    "docs/protocol.md": "deb00966e3efe1be8d0e8454889a63ddd53d64c4e07604b002936df61492a31c",
+    "docs/protocol/matrix_scenario_c_v1.csv": "5f1ddf67d50f31ab2613b0cb19776a79c76648a66c28f4e5b3c33d2947ce092f",
+    "docs/protocol/matrix_scenario_c_v1.json": "18d6151485ca4b30622bce4047cd700285d578bf7c986bba9e691b1a492a52c4",
+    "pyproject.toml": "deb46ef1693e6dcf9f1968a6d3c46d7e5ad65e281658f1143973a34f93ff57f9",
+    "requirements/constraints-py312.txt": "74439baef2a9a7cbae535081074c60bd2105b927612430206c706afa1ecac6d0"
+  },
+  "frozen_at": "2026-11-21T18:42:13+00:00",
+  "git_commit": "39f5f503f3a77bf2f6e32c85563c72b1215871a6",
+  "matrix_sha256": "52250e6f70cbb726d598b0e7bdc0382bf2112e9d21177b1c4c9a2a13d68d8493",
+  "packages": {
+    "gplearn": "0.4.3",
+    "joblib": "1.6.0",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "threadpoolctl": "3.8.0"
+  },
+  "python": "3.12.3",
+  "scenario": "scenario_c_v1",
+  "scenario_file": "configs/scenarios/scenario_c_v1.yaml",
+  "schema_version": 1,
+  "test_access_ledger": {
+    "entries": 6,
+    "last": "2026-11-21T13:48:53+00:00",
+    "sha256": "95f0e4ccde5c1b10f12d4882544bef31de9d4cf16aa329e217a51bf80294b55c"
+  }
+}
