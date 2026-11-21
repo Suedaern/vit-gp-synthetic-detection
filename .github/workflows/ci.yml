@@ -1,0 +1,74 @@
+name: CI
+
+# Runs lint and tests that need no dataset, no pretrained weights, no GPU,
+# no Kaggle credentials and no external experiment services.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12"]
+    env:
+      PYTHONHASHSEED: "0"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements/constraints-py312.txt
+
+      - name: Install package with tested constraints
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c requirements/constraints-py312.txt -e ".[dev]"
+
+      - name: Dependency consistency check
+        run: python -m pip check
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Tests with coverage
+        run: python -m pytest --cov --cov-report=term-missing --cov-report=xml
+
+      - name: CLI smoke check
+        run: |
+          vitgp --help
+          vitgp config validate
+          vitgp env
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.os }}-py${{ matrix.python-version }}
+          path: coverage.xml
+          if-no-files-found: ignore
