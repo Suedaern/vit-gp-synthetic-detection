@@ -1,0 +1,85 @@
+# ---------------------------------------------------------------- research data
+# Raw datasets and dataset archives (CIFAKE is acquired in PHASE 2, never committed)
+/data/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+
+# Generated artifacts: indices, folds, embedding caches, runs, results, reports
+/artifacts/
+/outputs/
+/results/
+/runs/
+
+# Embedding caches / arrays / trained models / checkpoints / weights
+*.npy
+*.npz
+*.h5
+*.hdf5
+*.parquet
+*.pkl
+*.pickle
+*.joblib
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.bin
+/hf_cache/
+/.cache/
+huggingface/
+
+# Experiment-tracking tools (not used, but never commit their output)
+mlruns/
+wandb/
+
+# ------------------------------------------------------------ credentials/secrets
+.env
+.env.*
+*.env
+kaggle.json
+.kaggle/
+*.pem
+*.key
+secrets.*
+credentials.*
+
+# --------------------------------------------------------------------- Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# ---------------------------------------------------------------- tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# ---------------------------------------------------------------- temp/editor/OS
+*.tmp
+*.temp
+*.log
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# ------------------------------------------------- intentionally versioned files
+# Small hand-written test fixtures and experiment configurations stay in Git.
+!tests/fixtures/**
+!configs/**

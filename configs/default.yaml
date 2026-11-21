@@ -1,0 +1,33 @@
+# vitgp default project configuration (version-controlled).
+#
+# Rules:
+#   * Every field is required; unknown fields are rejected.
+#   * Paths are RELATIVE to the project root and written with forward slashes.
+#     Absolute paths and '..' are rejected so the file is machine-independent.
+#   * No credentials belong in this file (Kaggle credentials stay in the
+#     user's kaggle.json / environment, never in configuration).
+#   * The configuration hash covers every section except `logging`.
+
+schema_version: 1
+
+paths:
+  data_dir: data                    # raw datasets (git-ignored)
+  artifacts_dir: artifacts          # all generated outputs (git-ignored)
+  runs_dir: artifacts/runs          # one directory per tracked run
+
+seeds:
+  # Master seed; all component seeds are derived from it by name
+  # (scheme "vitgp-seedseq-v1", see vitgp.utils.seeding).
+  master_seed: 20261121
+
+resources:
+  # Conservative reproducibility reference for the target laptop
+  # (i5-10300H 4C/8T, 16 GB RAM, GTX 1650 4 GB). Raise only after measuring.
+  n_jobs: 1              # joblib workers; "-1 = all cores" is deliberately not allowed
+  blas_threads: 1        # BLAS/OpenMP threads per process (avoids nested oversubscription)
+  memory_guard_gb: 2.0   # minimum available system RAM before heavy stages start (0 disables)
+  device: cpu            # cpu | cuda  (no silent "auto" fallback)
+
+logging:
+  level: INFO            # DEBUG | INFO | WARNING | ERROR
+  json_logs: true        # write JSON-lines log files inside run directories
