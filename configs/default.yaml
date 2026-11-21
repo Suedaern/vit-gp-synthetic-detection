@@ -67,7 +67,7 @@ features:
   representation: cls_final_layernorm   # ViTModel last_hidden_state[:, 0, :] (after final LayerNorm)
   dtype: float32                        # primary experiment: FP32 only
   device: cuda                          # no automatic CPU fallback
-  batch_size: 16                        # conservative; fixed from measured benchmarks before extraction
+  batch_size: 32                        # fixed 2026-11-21 from benchmark (GPU-bound ~37-40 img/s for bs 4-96; bs 32 peak reserved 806 MiB of ~3.3 GiB free)
   shard_size: 5000                      # images per resumable shard
   processor: pil                        # checkpoint config via transformers ViTImageProcessorPil
   model_cache_dir: data/models/huggingface

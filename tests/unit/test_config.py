@@ -22,7 +22,7 @@ DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "default.yaml
 # Hash of configs/default.yaml under config_hash_version=1. If this changes,
 # the change to the default configuration or hashing scheme must be deliberate.
 # schema v3 (PHASE 3: features section, cv.group_seed_name)
-EXPECTED_DEFAULT_HASH = "b04e717545e6b6b8b99924954a11ebdfe7a6536f293db3d7bb0e59815cca6ddf"
+EXPECTED_DEFAULT_HASH = "0ef515c120d2899c5ba60390fc52a24ec848b42e37d481f88fa2508c5b2b8b24"
 
 
 def test_committed_default_config_is_valid() -> None:
