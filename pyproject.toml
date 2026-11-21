@@ -39,9 +39,14 @@ dev = [
     "pytest-cov>=5",
     "ruff>=0.6",
 ]
-# Hardware-specific dependencies (torch, transformers) are intentionally NOT
-# declared here yet: the CUDA build of torch must be installed from the PyTorch
-# package index and is introduced in PHASE 3. See docs/setup.md.
+# PHASE 3 feature extraction. torch itself is hardware-specific: install the CUDA
+# or CPU build from the PyTorch index FIRST (requirements/torch-*.txt, docs/setup.md).
+features = [
+    "torch>=2.6",
+    "transformers==5.24.0",
+    "huggingface_hub>=1.0",
+    "safetensors>=0.4",
+]
 
 [project.scripts]
 vitgp = "vitgp.cli:main"
@@ -70,9 +75,10 @@ known-first-party = ["vitgp"]
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "-m", "not checkpoint"]
 markers = [
     "smoke: small real-library runs (gplearn, scikit-learn); no dataset, no GPU",
+    "checkpoint: needs the pinned ViT checkpoint files (run with: pytest -m checkpoint)",
 ]
 # Warnings are errors so that library deprecations surface immediately.
 filterwarnings = ["error"]
