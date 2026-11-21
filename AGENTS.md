@@ -10,8 +10,9 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-5 approved. PHASE 6A (protocol finalization) complete: Scenario C
-  proposed in `docs/protocol.md`, **not frozen, not executed**. Main experiments need explicit approval.
+- Current status: PHASES 0-5 approved; PHASE 6A accepted. Scenario C is **frozen**
+  (`docs/protocol/freeze_manifest_scenario_c_v1.json`); stages S1-S6 are prepared but **not
+  launched**. Each stage needs explicit approval.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -62,15 +63,19 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
   custom fitness, no gplearn modification. `FAILED_NONFINITE` units are failures, never results.
 - `input_scale` is a diagnostic option (default 1.0); its use in main experiments needs approval.
 - `grid_evaluation` outer scores are descriptive only and must never be used for selection.
-- `audit_rows` (population audit) is diagnostic only; enabling it in main experiments needs approval.
+- `audit_rows` (population audit) is diagnostic only (enabled in Scenario C); a clean audit is not
+  proof of finite outputs, and review flags never delete or alter a result.
 
 ### Protocol rules (PHASE 6A)
 
-- The main matrix is `configs/scenarios/scenario_c_v1.yaml` + `docs/protocol.md` once approved and
-  frozen; regenerate `docs/protocol/matrix_*.{csv,json}` with `vitgp eval matrix` after any config
-  change, and run `vitgp eval freeze-check` before the first main run.
+- The frozen main matrix is `configs/scenarios/scenario_c_v1.yaml` + `docs/protocol.md`; every file in
+  the freeze manifest is hash-checked before main runs. Changing one requires a deviation, approval
+  and a new scenario version with its own freeze. Never edit or overwrite a freeze manifest.
+- Main experiments run only via `vitgp eval stage` / `vitgp eval run` from a clean tree.
 - No setting may be changed on the basis of outer-fold scores (including sweep scores) after the freeze.
-- Never replace a failed seed; `FAILED_NONFINITE` units are re-run once and then reported as failures.
+- Failure policy (`vitgp.evaluation.policy`): never substitute a seed; one controlled retry for
+  `FAILED_NONFINITE`; blocking vs non-blocking events as in `docs/protocol.md` §8.
+- Sweep results count as seed replicates only through a verified seed-study reuse.
 
 ### Evaluation rules (PHASE 4)
 

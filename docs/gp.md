@@ -74,7 +74,7 @@ valid reported programs, *not* finite outputs of every candidate: gplearn's clip
 ±inf outputs a finite fitness. The opt-in population audit (`audit_rows`, default 0) records per
 generation the number of programs with non-finite or saturated (|f| > 34.54) outputs on a fixed
 seeded subsample of training rows; evolution is bitwise unchanged and the overhead is about 2 %.
-Acceptance criterion and approval status: `docs/protocol.md` §8.
+Enabled (1,000 rows) in Scenario C; monitoring and failure policy: `docs/protocol.md` §8.
 
 ## 4. Complexity and history recorded per fit
 

@@ -1,8 +1,8 @@
-# PROPOSED (PHASE 6A, Scenario C). Frozen only on explicit approval; not executed.
+# Scenario C (approved in principle, PHASE 6A review). Frozen by docs/protocol/freeze_manifest_scenario_c_v1.json.
 name: sweep_gp_scenarioC_A_v1
 kind: main
 description: >-
-  Scenario C RQ2/RQ3 sweep, Protocol A: every parsimony coefficient refitted on each outer training partition with five GP seeds (repetitions 0-4) and evaluated once on its outer fold. Descriptive only; never used for selection. Repetitions 1-4 of the nested-selected coefficient are the Protocol A seed-stability replicates.
+  Scenario C RQ2/RQ3 sweep, Protocol A: every parsimony coefficient refitted on each outer training partition with five GP seeds (repetitions 0-4) and evaluated once on its outer fold. Descriptive only; never used for selection. Repetitions 1-4 of the nested-selected coefficient may be reused by seed_study_gp_scenarioC_A_v1 only after field-by-field verification.
 protocol: A
 families:
   gp: {search: configs/search/gp_scenario_c.yaml, n_jobs: 1, blas_threads: 1}

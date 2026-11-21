@@ -1,0 +1,15 @@
+# Scenario C (approved in principle, PHASE 6A review). Frozen by docs/protocol/freeze_manifest_scenario_c_v1.json.
+name: seed_study_gp_scenarioC_A_v1
+kind: main
+description: >-
+  Scenario C seed study, Protocol A: refit each outer fold's coefficient selected in main_gp_scenarioC_A_v1 (repetition 0) with GP seeds of repetitions 1-4. A unit reuses the identical sweep unit of sweep_gp_scenarioC_A_v1 only if every identity field matches (vitgp.evaluation.reuse); otherwise the fit is executed.
+protocol: A
+families:
+  gp: {search: configs/search/gp_scenario_c.yaml, n_jobs: 1, blas_threads: 1}
+outer_folds: [0, 1, 2, 3, 4]
+inner_folds: 3
+repetitions: [1, 2, 3, 4]
+mode: seed_study
+train_metrics: true
+selection_source: configs/experiments/main_gp_scenarioC_A_v1.yaml
+reuse_source: configs/experiments/sweep_gp_scenarioC_A_v1.yaml

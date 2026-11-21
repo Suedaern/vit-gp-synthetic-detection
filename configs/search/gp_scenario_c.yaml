@@ -1,4 +1,4 @@
-# PROPOSED (PHASE 6A, Scenario C). Frozen only on explicit approval; not executed.
+# Scenario C (approved in principle, PHASE 6A review). Frozen by docs/protocol/freeze_manifest_scenario_c_v1.json.
 # Pilot-informed settings (training data, PHASE 5 outer fold 0 pilots): tournament_size 3 and
 # input_scale 0.1 were chosen after observing outer-fold-0 pilot scores (docs/protocol.md §6).
 family: gp
@@ -11,6 +11,6 @@ fixed:
   init_depth: [2, 6]
   standardize: true     # StandardScaler fit on the current training partition only
   input_scale: 0.1      # approved PHASE 6A (pilot-informed; S3/S3b collapse at 1.0)
-  audit_rows: 1000      # diagnostic population audit; ENABLING REQUIRES APPROVAL (docs/protocol.md §8)
+  audit_rows: 1000      # diagnostic population audit (approved PHASE 6A review; docs/protocol.md §8)
 space:
   parsimony_coefficient: [0.0, 0.0001, 0.001, 0.003]

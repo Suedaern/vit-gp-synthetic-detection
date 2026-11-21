@@ -1,18 +1,28 @@
-# PROPOSED (PHASE 6A) main-experiment matrix. Order = execution order. Frozen only on approval.
+# Scenario C main-experiment matrix (approved in principle, PHASE 6A review).
+# Order = execution order; stages S1-S6 are launched separately, each only after approval.
 name: scenario_c_v1
 description: >-
   Baselines nested on A and C; GP (pop 500 x 30 generations, tournament 3, input_scale 0.1,
-  c in {0, 1e-4, 1e-3, 3e-3}) nested once per protocol (selection is not repeated per seed);
-  five GP seeds via the Protocol A sweep (reps 0-4) and the Protocol C seed study (reps 1-4);
-  MLP/RF seed study on A; optional untuned RBF SVM.
+  c in {0, 1e-4, 1e-3, 3e-3}, population audit 1000 rows) nested once per protocol (selection
+  is not repeated per seed); five GP seeds of the selected configuration per protocol via seed
+  studies (Protocol A reuses identical sweep units only after verification); MLP/RF seed study
+  on A; optional untuned RBF SVM.
 estimates: configs/scenarios/estimates_v1.yaml
 ledger_entries_at_freeze: 6
 experiments:
   - {path: configs/experiments/main_protocol_A_v1.yaml}
   - {path: configs/experiments/main_gp_scenarioC_A_v1.yaml}
   - {path: configs/experiments/sweep_gp_scenarioC_A_v1.yaml}
+  - {path: configs/experiments/seed_study_gp_scenarioC_A_v1.yaml}
   - {path: configs/experiments/seed_study_baselines_A_v1.yaml}
   - {path: configs/experiments/main_protocol_C_v1.yaml}
   - {path: configs/experiments/main_gp_scenarioC_C_v1.yaml}
   - {path: configs/experiments/seed_study_gp_scenarioC_C_v1.yaml}
   - {path: configs/experiments/secondary_rbf_untuned_A_v1.yaml, optional: true}
+stages:
+  S1: [main_protocol_A_v1]
+  S2: [main_gp_scenarioC_A_v1, sweep_gp_scenarioC_A_v1]
+  S3: [seed_study_gp_scenarioC_A_v1, seed_study_baselines_A_v1]
+  S4: [main_protocol_C_v1]
+  S5: [main_gp_scenarioC_C_v1, seed_study_gp_scenarioC_C_v1]
+  S6: [secondary_rbf_untuned_A_v1]

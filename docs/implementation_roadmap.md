@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASES 0-5 approved (2026-11-21). PHASE 6A (protocol finalization) complete; Scenario C
-awaits approval and freeze (`docs/protocol.md`). Each phase requires explicit approval.
+Status: PHASES 0-5 approved; PHASE 6A accepted (2026-11-21). Scenario C frozen; execution stages
+S1-S6 await explicit approval. Each phase/stage requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -210,6 +210,7 @@ pre-registration `docs/protocol.md`, `docs/deviations.md`.
 
 ## Revision history
 
+- 2026-11-21 (PHASE 6A review): corrections (verified seed-study reuse, audit, failure policy), freeze, stages.
 - 2026-11-21 (PHASE 6A): protocol finalization; Scenario C proposed.
 
 - 2026-11-21 (PHASE 5): GP implemented; collapse finding; Scenario A/B proposal.

@@ -1,4 +1,4 @@
-# PROPOSED (PHASE 5 Stage C). Not executed until explicitly approved.
+# Approved secondary analysis (PHASE 6A review): untuned, optional, Scenario C stage S6.
 # Untuned secondary analysis: fixed C = 1, gamma = scale (NOT comparable to tuned baselines).
 family: rbf_svm
 strategy: grid
