@@ -204,6 +204,10 @@ class MonitoredSymbolicClassifier(ClassifierMixin, BaseEstimator):
                 generation=len(history),
                 count=bad,
             )
+        # Discard the validated final population (private attribute) so the fitted model holds
+        # only the selected program; inference uses ``_program`` only, and per-generation
+        # statistics are kept in ``history_``. Keeps serialized size and memory meaningful.
+        estimator._programs = []
         self.estimator_ = estimator
         self.classes_ = estimator.classes_
         self.n_features_in_ = X.shape[1]

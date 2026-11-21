@@ -222,3 +222,13 @@ def test_gp_nested_selection(data) -> None:
     assert out["n_fits"] == 2 * 2 + 1
     assert out["outer"]["train_metrics"]["roc_auc"] >= 0.0
     assert out["outer"]["diagnostics"]["generations_completed"] == 2
+
+
+def test_fitted_model_keeps_only_the_selected_program(data) -> None:
+    model = fitted(data, population_size=200)
+    assert model.estimator_._programs == []  # population discarded after validation
+    size = len(pickle.dumps(model))
+    assert size < 50_000  # not the whole population
+    np.testing.assert_array_equal(
+        pickle.loads(pickle.dumps(model)).predict(data[0]), model.predict(data[0])
+    )
