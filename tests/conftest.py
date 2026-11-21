@@ -13,6 +13,31 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "default.yaml"
+_THREAD_VARS = (
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+)
+
+
+@pytest.fixture(autouse=True)
+def _restore_thread_env():
+    """CLI commands run in-process set BLAS thread variables; restore them after each test.
+
+    (``monkeypatch.delenv(raising=False)`` on an absent variable records nothing, so
+    a value set later would leak; save and restore explicitly instead.)
+    """
+    import os
+
+    saved = {name: os.environ.get(name) for name in _THREAD_VARS}
+    yield
+    for name, value in saved.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
 
 
 @pytest.fixture
@@ -33,6 +58,18 @@ def write_yaml(tmp_path: Path) -> Callable[[Any, str], Path]:
         return path
 
     return _write
+
+
+@pytest.fixture
+def data_project(tmp_path: Path):
+    """(project_root, DataPaths, ProjectConfig) for a fixture-sized CIFAKE project."""
+    from cifake_fixture import make_project
+    from vitgp.config import load_config
+    from vitgp.data.layout import DataPaths
+
+    root = make_project(tmp_path)
+    config = load_config(root / "configs" / "default.yaml")
+    return root, DataPaths.from_config(config, root), config
 
 
 @pytest.fixture

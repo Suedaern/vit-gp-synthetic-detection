@@ -21,12 +21,13 @@ DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "configs" / "default.yaml
 
 # Hash of configs/default.yaml under config_hash_version=1. If this changes,
 # the change to the default configuration or hashing scheme must be deliberate.
-EXPECTED_DEFAULT_HASH = "aad69ee131576d250afaf5c2c745b217a7e319303be9b37f267ee74238f26b3a"
+# schema v2 (PHASE 2: dataset/audit/cv sections added)
+EXPECTED_DEFAULT_HASH = "fd5db6fa45d2836452fdba67426bc883244fe9707ede4d8f7e70ee3012438574"
 
 
 def test_committed_default_config_is_valid() -> None:
     config = load_config(DEFAULT_CONFIG)
-    assert config.schema_version == 1
+    assert config.schema_version == 2
     assert config.resources.n_jobs == 1
     assert config.resources.blas_threads == 1
     assert config.resources.device == "cpu"
@@ -82,7 +83,7 @@ def test_invalid_values(valid_config_dict, write_yaml, section, field, value, fr
 
 
 def test_schema_version_must_match(valid_config_dict, write_yaml) -> None:
-    valid_config_dict["schema_version"] = 2
+    valid_config_dict["schema_version"] = 1  # outdated schema
     with pytest.raises(ConfigError, match="schema_version"):
         load_config(write_yaml(valid_config_dict))
 

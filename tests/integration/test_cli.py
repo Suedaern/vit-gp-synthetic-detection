@@ -18,10 +18,12 @@ def test_help(capsys) -> None:
     with pytest.raises(SystemExit) as info:
         main(["--help"])
     assert info.value.code == EXIT_OK
-    out = capsys.readouterr().out
+    out = " ".join(capsys.readouterr().out.split())  # argparse wraps lines
     assert "env" in out
     assert "config" in out
-    assert "No command downloads data" in out
+    assert "data" in out
+    assert "only by the explicit 'vitgp data acquire'" in out
+    assert "No command downloads model weights" in out
 
 
 def test_version(capsys) -> None:
