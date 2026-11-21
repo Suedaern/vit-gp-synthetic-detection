@@ -31,7 +31,7 @@ from vitgp.utils.seeding import derive_rng
 class SearchConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    family: Literal["mlp", "rf", "linear_svm", "rbf_svm"]
+    family: Literal["mlp", "rf", "linear_svm", "rbf_svm", "gp"]
     strategy: Literal["grid", "random"]
     n_candidates: int | None = Field(default=None, ge=1)
     seed_name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")

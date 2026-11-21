@@ -10,7 +10,9 @@ inside the training partition only:
                  per-feature transforms).
 * ``linear_svm`` StandardScaler -> LinearSVC (primal ``dual=False``; deterministic for
                  n_samples >> n_features). Scores = ``decision_function`` (uncalibrated).
-* ``rbf_svm``    StandardScaler -> SVC(kernel="rbf") -- feasibility pilot only.
+* ``rbf_svm``    StandardScaler -> SVC(kernel="rbf") -- feasibility pilot / secondary analysis.
+* ``gp``         [StandardScaler ->] MonitoredSymbolicClassifier (PHASE 5; ``standardize``
+                 toggles scaling, fitted inside the training partition).
 
 Continuous scores (for ROC-AUC): ``predict_proba[:, 1]`` for MLP/RF, ``decision_function``
 for SVMs (higher = FAKE). Hard predictions: the model's own ``predict``.
@@ -39,6 +41,11 @@ _MLP_KEYS = {
 _RF_KEYS = {"n_estimators", "max_depth", "min_samples_leaf", "max_features", "bootstrap"}
 _LSVM_KEYS = {"C", "max_iter", "tol"}
 _RBF_KEYS = {"C", "gamma", "max_iter", "tol", "cache_size"}
+_GP_KEYS = {
+    "population_size", "generations", "tournament_size", "init_depth", "init_method",
+    "parsimony_coefficient", "p_crossover", "p_subtree_mutation", "p_hoist_mutation",
+    "p_point_mutation", "p_point_replace", "max_samples", "const_range", "standardize",
+}  # fmt: skip
 
 
 def _check(params: Mapping[str, Any], allowed: set[str], family: str) -> dict[str, Any]:
@@ -71,11 +78,26 @@ def build_rbf_svm(params: Mapping[str, Any], seed: int, n_jobs: int = 1) -> Pipe
     return Pipeline([("scale", StandardScaler()), ("model", model)])
 
 
+def build_gp(params: Mapping[str, Any], seed: int, n_jobs: int = 1) -> Pipeline:
+    """[StandardScaler ->] fail-closed gplearn GP (approved function set, log-loss fitness)."""
+    from vitgp.gp.estimator import MonitoredSymbolicClassifier
+
+    p = _check(params, _GP_KEYS, "gp")
+    standardize = bool(p.pop("standardize", True))
+    for key in ("init_depth", "const_range"):
+        if key in p:
+            p[key] = tuple(p[key])
+    model = MonitoredSymbolicClassifier(random_state=seed, n_jobs=n_jobs, **p)
+    steps = [("scale", StandardScaler())] if standardize else []
+    return Pipeline([*steps, ("model", model)])
+
+
 REGISTRY: dict[str, Builder] = {
     "mlp": build_mlp,
     "rf": build_rf,
     "linear_svm": build_linear_svm,
     "rbf_svm": build_rbf_svm,
+    "gp": build_gp,
 }
 
 
@@ -130,4 +152,6 @@ def diagnostics(pipeline: Pipeline) -> dict[str, Any]:
         out.update(n_iter=int(np.max(model.n_iter_)), max_iter=int(model.max_iter))
     elif isinstance(model, SVC):
         out.update(n_support_vectors=int(model.n_support_.sum()))
+    elif type(model).__name__ == "MonitoredSymbolicClassifier":
+        out.update(model.summary())
     return out

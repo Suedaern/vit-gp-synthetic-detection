@@ -31,6 +31,7 @@ from vitgp.evaluation.experiment import (
     load_experiment_config,
     plan_units,
     resolve,
+    unit_id,
 )
 from vitgp.evaluation.metrics import summarise_folds
 from vitgp.evaluation.splits import FOLD_FILES
@@ -54,6 +55,10 @@ def _resolve(ctx: Context, args: argparse.Namespace) -> dict[str, Any]:
                 update={"n_jobs": spec.n_jobs, "blas_threads": spec.blas_threads}
             )
         )
+    selected: dict[str, dict[str, Any]] | None = None
+    source_id: str | None = None
+    if config.mode == "seed_study":
+        selected, source_id = _selected_from_source(ctx, args, config)
     return resolve(
         config,
         project_root=ctx.paths.project_root,
@@ -64,7 +69,37 @@ def _resolve(ctx: Context, args: argparse.Namespace) -> dict[str, Any]:
         cache_dir=cache_dir,
         cache_manifest_sha256=manifest_sha256(cache_dir),
         fold_manifest_sha256=manifest_sha256(dataset_dir / kind),
+        selected_params=selected,
+        selection_source_id=source_id,
     )
+
+
+def _selected_from_source(
+    ctx: Context, args: argparse.Namespace, config: Any
+) -> tuple[dict[str, dict[str, Any]], str]:
+    """Selected configuration per (family, outer fold) from a completed nested experiment."""
+    source = Path(config.selection_source)
+    if not source.is_absolute():  # project-relative, like search-file paths
+        source = ctx.paths.project_root / source
+    base_args = argparse.Namespace(**{**vars(args), "experiment": source})
+    base = _resolve(ctx, base_args)
+    if base["mode"] != "nested" or base["protocol"] != config.protocol:
+        raise IntegrityError("seed_study source must be a nested experiment with the same protocol")
+    store = _store(ctx, base)
+    selected: dict[str, dict[str, Any]] = {}
+    for family in config.families:
+        if family not in base["families"]:
+            raise IntegrityError(f"seed_study source has no family {family!r}")
+        selected[family] = {}
+        for fold in config.outer_folds:
+            payload = store.load_unit(unit_id(family, fold, 0, None))
+            if payload is None:
+                raise IntegrityError(
+                    f"seed_study source {base['experiment_id']} has no completed unit for "
+                    f"{family} outer fold {fold} (repetition 0); run it first"
+                )
+            selected[family][str(fold)] = payload["selected_params"]
+    return selected, base["experiment_id"]
 
 
 def _store(ctx: Context, resolved: dict[str, Any]) -> ResultStore:
@@ -115,18 +150,27 @@ def _run_unit(
             stdout, stderr = proc.communicate()
         wall = time.perf_counter() - start
         if proc.returncode != 0 or not out.is_file():
+            failure_file = Path(tmp) / "failure.json"
+            category = (
+                json.loads(failure_file.read_text(encoding="utf-8"))
+                if failure_file.is_file()
+                else {"category": "FAILED"}
+            )
             store.save_failure(
                 unit["unit_id"],
                 {
                     **unit,
                     "returncode": proc.returncode,
                     "wall_s": wall,
+                    "error": category,
                     "stderr_tail": stderr[-4000:],
                     "stdout_tail": stdout[-1000:],
                     **monitor.result(),
                 },
             )
-            raise RunStateError(f"unit {unit['unit_id']} failed (exit {proc.returncode})")
+            raise RunStateError(
+                f"unit {unit['unit_id']} failed [{category['category']}] (exit {proc.returncode})"
+            )
         payload = json.loads(out.read_text(encoding="utf-8"))
     payload.update(unit_wall_s=wall, **monitor.result(), git=ctx.git)
     store.save_unit(unit["unit_id"], payload)

@@ -45,11 +45,19 @@ class ExperimentConfig(BaseModel):
     kind: Literal["pilot", "main"]
     description: str
     protocol: Literal["A", "C"]
-    families: dict[Literal["mlp", "rf", "linear_svm", "rbf_svm"], FamilySpec]
+    families: dict[Literal["mlp", "rf", "linear_svm", "rbf_svm", "gp"], FamilySpec]
     outer_folds: list[int] = Field(min_length=1)
     inner_folds: int = Field(ge=2, le=10)
     repetitions: list[int] = Field(min_length=1)
     train_subsample: list[int | None] = Field(default_factory=lambda: [None])
+    #: nested (default): selection on inner folds + one outer evaluation.
+    #: grid_evaluation (pilot only): every candidate evaluated separately on the outer fold.
+    #: seed_study: refit each outer fold's selected configuration (from ``selection_source``,
+    #: repetition 0) with new seeds; isolates training randomness from selection variability.
+    mode: Literal["nested", "grid_evaluation", "seed_study"] = "nested"
+    selection_source: str | None = None
+    #: also compute metrics on the training partition (diagnostic; never used for selection)
+    train_metrics: bool = False
 
     @model_validator(mode="after")
     def _check(self) -> ExperimentConfig:
@@ -61,6 +69,14 @@ class ExperimentConfig(BaseModel):
             raise ValueError("train_subsample sizes must be >= 100 or null")
         if self.kind == "main" and any(n is not None for n in self.train_subsample):
             raise ValueError("main experiments must use full outer training partitions")
+        if self.mode == "grid_evaluation" and self.kind != "pilot":
+            raise ValueError("grid_evaluation evaluates candidates on outer folds: pilots only")
+        if (self.mode == "seed_study") != (self.selection_source is not None):
+            raise ValueError("seed_study requires selection_source (and only seed_study uses it)")
+        if self.mode == "seed_study" and 0 in self.repetitions:
+            raise ValueError(
+                "seed_study repetitions must exclude 0 (repetition 0 is the nested run)"
+            )
         return self
 
 
@@ -74,8 +90,11 @@ def load_experiment_config(path: str | Path) -> ExperimentConfig:
         raise ConfigError(f"invalid experiment configuration {path}: {exc}") from exc
 
 
-def unit_id(family: str, fold: int, rep: int, subsample: int | None) -> str:
-    return f"{family}__f{fold}__r{rep}__n{'all' if subsample is None else subsample}"
+def unit_id(
+    family: str, fold: int, rep: int, subsample: int | None, candidate: int | None = None
+) -> str:
+    cand = "" if candidate is None else f"__c{candidate}"
+    return f"{family}{cand}__f{fold}__r{rep}__n{'all' if subsample is None else subsample}"
 
 
 def resolve(
@@ -89,6 +108,8 @@ def resolve(
     cache_dir: Path,
     cache_manifest_sha256: str,
     fold_manifest_sha256: str,
+    selected_params: dict[str, dict[str, Any]] | None = None,
+    selection_source_id: str | None = None,
 ) -> dict[str, Any]:
     families = {}
     for family, spec in config.families.items():
@@ -105,6 +126,10 @@ def resolve(
             "n_jobs": spec.n_jobs,
             "blas_threads": spec.blas_threads,
         }
+        if config.mode == "seed_study":
+            if not selected_params or family not in selected_params:
+                raise ConfigError(f"seed_study: no selected parameters for {family!r}")
+            families[family]["selected_params_by_fold"] = selected_params[family]
     body = {
         "schema_version": EXPERIMENT_SCHEMA_VERSION,
         "name": config.name,
@@ -122,6 +147,9 @@ def resolve(
         "inner_folds": config.inner_folds,
         "repetitions": list(config.repetitions),
         "train_subsample": list(config.train_subsample),
+        "mode": config.mode,
+        "selection_source_id": selection_source_id,
+        "train_metrics": config.train_metrics,
         "families": families,
     }
     identity = sha256_json(body)
@@ -129,28 +157,39 @@ def resolve(
 
 
 def plan_units(resolved: dict[str, Any]) -> list[dict[str, Any]]:
+    grid = resolved.get("mode", "nested") == "grid_evaluation"
     units = []
     for family in sorted(resolved["families"]):
-        for fold in resolved["outer_folds"]:
-            for rep in resolved["repetitions"]:
-                for sub in resolved["train_subsample"]:
-                    units.append(
-                        {
-                            "unit_id": unit_id(family, fold, rep, sub),
-                            "family": family,
-                            "outer_fold": fold,
-                            "repetition": rep,
-                            "train_subsample": sub,
-                        }
-                    )
+        n_cand = len(resolved["families"][family]["candidates"])
+        for cand in range(n_cand) if grid else [None]:
+            for fold in resolved["outer_folds"]:
+                for rep in resolved["repetitions"]:
+                    for sub in resolved["train_subsample"]:
+                        units.append(
+                            {
+                                "unit_id": unit_id(family, fold, rep, sub, cand),
+                                "family": family,
+                                "candidate": cand,
+                                "outer_fold": fold,
+                                "repetition": rep,
+                                "train_subsample": sub,
+                            }
+                        )
     return units
 
 
 def fit_count(resolved: dict[str, Any]) -> dict[str, int]:
     """Number of model fits per family for the whole experiment."""
     k = resolved["inner_folds"]
+    mode = resolved.get("mode", "nested")
     per_unit = {
-        f: (len(s["candidates"]) * k + 1 if len(s["candidates"]) > 1 else 1)
+        f: (
+            len(s["candidates"])
+            if mode == "grid_evaluation"
+            else 1
+            if mode == "seed_study" or len(s["candidates"]) <= 1
+            else len(s["candidates"]) * k + 1
+        )
         for f, s in resolved["families"].items()
     }
     n_units = (

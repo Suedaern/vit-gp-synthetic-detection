@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from vitgp.evaluation.models import build_pipeline
-from vitgp.evaluation.nested import run_outer_fold
+from vitgp.evaluation.nested import fit_and_evaluate, run_outer_fold
 from vitgp.evaluation.splits import (
     assert_groups_not_split,
     inner_seed,
@@ -27,10 +27,13 @@ from vitgp.evaluation.splits import (
     outer_split,
     stratified_subsample,
 )
+from vitgp.gp.estimator import NonFiniteFitnessError
 from vitgp.profiling.monitor import thread_configuration
 from vitgp.utils.fileio import atomic_write_json
 from vitgp.utils.resources import process_peak_rss_bytes
 from vitgp.utils.seeding import derive_seed
+
+EXIT_NONFINITE = 3
 
 
 def model_seed(master_seed: int, family: str, repetition: int, outer_fold: int) -> int:
@@ -69,26 +72,59 @@ def execute(project_root: Path, spec: dict[str, Any], unit: dict[str, Any]) -> d
             sub,
             derive_seed(spec["master_seed"], "subsample", spec["protocol"], k, sub),
         )
-    seed_inner = inner_seed(spec["master_seed"], spec["protocol"], k, spec["inner_folds"])
-    inner = (
-        inner_splits(outer_train, data.y, groups, spec["inner_folds"], seed_inner)
-        if len(fam["candidates"]) > 1
-        else []
-    )
-    if groups is not None:
-        for inner_train, inner_val in inner:
-            assert_groups_not_split(inner_train, inner_val, data.groups, "inner")
+    mode = spec.get("mode", "nested")
     seed = model_seed(spec["master_seed"], family, unit["repetition"], k)
-    result = run_outer_fold(
-        lambda params, s: build_pipeline(family, params, s, fam["n_jobs"]),
-        fam["candidates"],
-        X=data.X,
-        y=data.y,
-        outer_train=outer_train,
-        outer_val=outer_val,
-        inner=inner,
-        seed=seed,
-    )
+    factory = lambda params, s: build_pipeline(family, params, s, fam["n_jobs"])  # noqa: E731
+    seed_inner = inner_seed(spec["master_seed"], spec["protocol"], k, spec["inner_folds"])
+    if mode == "nested":
+        inner = (
+            inner_splits(outer_train, data.y, groups, spec["inner_folds"], seed_inner)
+            if len(fam["candidates"]) > 1
+            else []
+        )
+        if groups is not None:
+            for inner_train, inner_val in inner:
+                assert_groups_not_split(inner_train, inner_val, data.groups, "inner")
+        result = run_outer_fold(
+            factory,
+            fam["candidates"],
+            X=data.X,
+            y=data.y,
+            outer_train=outer_train,
+            outer_val=outer_val,
+            inner=inner,
+            seed=seed,
+            train_metrics=spec.get("train_metrics", False),
+        )
+    else:
+        inner = []
+        if mode == "grid_evaluation":  # pilot only: one candidate, no selection
+            params, selected = fam["candidates"][unit["candidate"]], unit["candidate"]
+        else:  # seed_study: the configuration selected for this outer fold in repetition 0
+            params, selected = fam["selected_params_by_fold"][str(k)], None
+        start = time.perf_counter()
+        outer = fit_and_evaluate(
+            factory,
+            params,
+            seed,
+            data.X,
+            data.y,
+            outer_train,
+            outer_val,
+            full_report=True,
+            train_metrics=spec.get("train_metrics", False),
+        )
+        result = {
+            "selected_candidate": selected,
+            "selected_params": dict(params),
+            "n_candidates": 1,
+            "n_inner_folds": 0,
+            "n_fits": 1,
+            "search_s": 0.0,
+            "inner_results": [],
+            "outer": outer,
+            "unit_s": time.perf_counter() - start,
+        }
     return {
         **unit,
         "experiment_id": spec["experiment_id"],
@@ -117,7 +153,13 @@ def main(argv: list[str]) -> int:
     from vitgp.evaluation.experiment import plan_units
 
     unit = next(u for u in plan_units(spec) if u["unit_id"] == uid)
-    atomic_write_json(out_path, execute(project_root, spec, unit))
+    try:
+        payload = execute(project_root, spec, unit)
+    except NonFiniteFitnessError as exc:  # fail-closed: never a completed result
+        atomic_write_json(out_path.with_name("failure.json"), exc.details())
+        print(f"FAILED_NONFINITE: {exc}", file=sys.stderr)
+        return EXIT_NONFINITE
+    atomic_write_json(out_path, payload)
     return 0
 
 

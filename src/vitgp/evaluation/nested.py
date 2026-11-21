@@ -46,6 +46,7 @@ def fit_and_evaluate(
     eval_idx: np.ndarray,
     *,
     full_report: bool = False,
+    train_metrics: bool = False,
 ) -> dict[str, Any]:
     """Fit on ``train_idx`` and evaluate on ``eval_idx`` (never overlapping)."""
     assert_disjoint(train_idx, eval_idx, "fit/evaluation")
@@ -56,6 +57,9 @@ def fit_and_evaluate(
         start = time.perf_counter()
         pipeline.fit(X_train, y[train_idx])
         fit_s = time.perf_counter() - start
+    if train_metrics:  # diagnostic only (e.g. GP training ROC-AUC); never used for selection
+        train_score = continuous_score(pipeline, X_train)
+        train_result = binary_metrics(y[train_idx], pipeline.predict(X_train), train_score)
     del X_train
     X_eval = np.asarray(X[eval_idx], dtype=np.float32)
     start = time.perf_counter()
@@ -77,6 +81,8 @@ def fit_and_evaluate(
         "n_train": len(train_idx),
         "n_eval": len(eval_idx),
     }
+    if train_metrics:
+        result["train_metrics"] = train_result
     if full_report:
         result.update(
             throughput_per_s=len(eval_idx) / infer_s if infer_s > 0 else None,
@@ -123,6 +129,7 @@ def run_outer_fold(
     outer_val: np.ndarray,
     inner: Sequence[tuple[np.ndarray, np.ndarray]],
     seed: int,
+    train_metrics: bool = False,
 ) -> dict[str, Any]:
     """Selection on inner folds of ``outer_train``, then one refit and one outer evaluation."""
     assert_disjoint(outer_train, outer_val, "outer train/validation")
@@ -136,7 +143,15 @@ def run_outer_fold(
         best, records = 0, []
     search_s = time.perf_counter() - start
     outer = fit_and_evaluate(
-        factory, candidates[best], seed, X, y, outer_train, outer_val, full_report=True
+        factory,
+        candidates[best],
+        seed,
+        X,
+        y,
+        outer_train,
+        outer_val,
+        full_report=True,
+        train_metrics=train_metrics,
     )
     return {
         "selected_candidate": best,
