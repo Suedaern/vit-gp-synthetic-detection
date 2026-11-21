@@ -8,7 +8,7 @@
 #     user's kaggle.json / environment, never in configuration).
 #   * The configuration hash covers every section except `logging`.
 
-schema_version: 1
+schema_version: 2
 
 paths:
   data_dir: data                    # raw datasets (git-ignored)
@@ -27,6 +27,37 @@ resources:
   blas_threads: 1        # BLAS/OpenMP threads per process (avoids nested oversubscription)
   memory_guard_gb: 2.0   # minimum available system RAM before heavy stages start (0 disables)
   device: cpu            # cpu | cuda  (no silent "auto" fallback)
+
+dataset:
+  name: cifake
+  kaggle_ref: birdy654/cifake-real-and-ai-generated-synthetic-images
+  source_url: https://www.kaggle.com/datasets/birdy654/cifake-real-and-ai-generated-synthetic-images
+  split_dirs:            # official partitions inside the dataset root (verified, not assumed)
+    train: train
+    test: test
+  label_map:             # approved mapping; any other value is rejected
+    REAL: 0
+    FAKE: 1
+  expected_counts:       # official numbers; a mismatch is a fatal validation failure
+    train: {REAL: 50000, FAKE: 50000}
+    test: {REAL: 10000, FAKE: 10000}
+  expected_image_size: [32, 32]       # width, height
+  allowed_formats: [JPEG, PNG]        # decoded format as reported by Pillow
+  ignored_names: [.DS_Store, Thumbs.db, desktop.ini]   # reported as warnings, never indexed
+  required_free_disk_gb: 3.0          # pre-download guard (archive + copy + extraction)
+  max_uncompressed_gb: 5.0            # zip-bomb guard for extraction
+  max_archive_members: 500000
+
+audit:
+  # Pre-registered BEFORE the audit was run (PHASE 2). Candidate near-duplicates are
+  # pairs whose 64-bit DCT perceptual hashes differ in <= 4 bits (>= 93.75 % agreement).
+  # Perceptual similarity is a screening signal, not proof of duplication.
+  phash_hamming_threshold: 4
+  preview_pairs: 24      # training-only candidate pairs rendered for human review
+
+cv:
+  n_splits: 5
+  seed_name: cv_folds_v1   # seed = derive_seed(master_seed, "cv", seed_name)
 
 logging:
   level: INFO            # DEBUG | INFO | WARNING | ERROR

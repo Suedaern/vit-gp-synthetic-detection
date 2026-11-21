@@ -44,6 +44,7 @@ from vitgp.tracking.manifest import (
     MANIFEST_SCHEMA_VERSION,
     ArtifactEntry,
     ErrorInfo,
+    ExternalArtifactEntry,
     ProcessInfo,
     RunManifest,
     RunStatus,
@@ -231,6 +232,33 @@ class RunTracker:
             recorded_at=_now(),
         )
         manifest.artifacts.append(entry)
+        self._write()
+        return entry
+
+    def log_external_artifact(
+        self, name: str, path: str | Path, project_root: str | Path
+    ) -> ExternalArtifactEntry:
+        """Reference a file outside the run directory by project-relative path and digest."""
+        manifest = self._require_running()
+        if not _NAME_RE.match(name):
+            raise ValueError(f"invalid artifact name {name!r}")
+        if any(entry.name == name for entry in manifest.external_artifacts):
+            raise RunStateError(f"external artifact {name!r} already recorded")
+        root = Path(project_root).resolve()
+        resolved = Path(path).resolve()
+        if not resolved.is_relative_to(root):
+            raise ValueError(f"external artifact {resolved} is outside the project root")
+        if not resolved.is_file():
+            raise FileNotFoundError(f"external artifact does not exist: {resolved}")
+        digest = file_digest(resolved)
+        entry = ExternalArtifactEntry(
+            name=name,
+            relpath=resolved.relative_to(root).as_posix(),
+            sha256=digest.sha256,
+            size_bytes=digest.size_bytes,
+            recorded_at=_now(),
+        )
+        manifest.external_artifacts.append(entry)
         self._write()
         return entry
 

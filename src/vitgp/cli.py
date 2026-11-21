@@ -1,15 +1,20 @@
 """Command-line interface.
 
-Commands (all read-only; none download data or weights or train models):
-    vitgp env              report hardware/software environment
-    vitgp config validate  validate a configuration file and print its hash
+Commands (none downloads model weights or trains models):
+    vitgp env                  report hardware/software environment
+    vitgp config validate      validate a configuration file and print its hash
+    vitgp data acquire         EXPLICITLY acquire CIFAKE (--kaggle | --archive PATH)
+    vitgp data status|validate|index|audit|integrity|folds|verify
 
 Exit codes:
     0  success
     1  unexpected internal error (bug)
     2  command-line usage error (argparse)
     3  configuration error
-    4  other vitgp error (integrity, resources)
+    4  other vitgp error (integrity, resources, data artifacts, test-access refusal)
+    5  dataset validation failed (fatal findings)
+    6  acquisition cannot proceed (credentials/tool/disk/conflict; see message)
+    7  cross-split integrity check found overlap (review required)
 """
 
 from __future__ import annotations
@@ -23,13 +28,16 @@ from pathlib import Path
 from typing import Any
 
 from vitgp import __version__
-from vitgp.errors import ConfigError, VitgpError
+from vitgp.errors import AcquisitionError, ConfigError, ValidationFailedError, VitgpError
 
 EXIT_OK = 0
 EXIT_INTERNAL = 1
 EXIT_USAGE = 2
 EXIT_CONFIG = 3
 EXIT_VITGP = 4
+EXIT_VALIDATION = 5
+EXIT_ACQUISITION = 6
+EXIT_REVIEW_REQUIRED = 7
 
 logger = logging.getLogger("vitgp.cli")
 
@@ -158,8 +166,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="vitgp",
         description=(
             "Research tooling for evolutionary symbolic classification of ViT embeddings. "
-            "PHASE 1: infrastructure commands only. No command downloads data or model "
-            "weights or trains models."
+            "Data is acquired only by the explicit 'vitgp data acquire' command. "
+            "No command downloads model weights or trains models."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -206,7 +214,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="configuration file (default: <project-root>/configs/default.yaml)",
     )
     validate.set_defaults(handler=_cmd_config_validate)
+
+    from vitgp.data.commands import add_data_parser
+
+    add_data_parser(commands, _dispatch_data)
     return parser
+
+
+def _dispatch_data(handler: Any, args: argparse.Namespace) -> int:
+    from vitgp.data.commands import _context
+
+    return handler(_context(args, _project_root(args)), args)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -221,6 +239,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_CONFIG
+    except ValidationFailedError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_VALIDATION
+    except AcquisitionError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ACQUISITION
     except VitgpError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_VITGP

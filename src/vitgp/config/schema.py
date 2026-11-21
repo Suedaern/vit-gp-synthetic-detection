@@ -17,9 +17,10 @@ from __future__ import annotations
 from pathlib import PurePosixPath, PureWindowsPath
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
-CONFIG_SCHEMA_VERSION = 1
+#: Version 2 (PHASE 2) added the required `dataset`, `audit` and `cv` sections.
+CONFIG_SCHEMA_VERSION = 2
 
 #: Top-level sections excluded from the configuration hash because they do not
 #: influence computed results (presentation only).
@@ -84,11 +85,89 @@ class LoggingConfig(_Section):
     json_logs: bool
 
 
+_NAME = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+_FORMATS = Literal["JPEG", "PNG", "BMP", "WEBP", "TIFF"]
+
+
+class SplitCounts(_Section):
+    """Expected number of images per class in one split."""
+
+    REAL: int = Field(ge=1)
+    FAKE: int = Field(ge=1)
+
+
+class ExpectedCounts(_Section):
+    train: SplitCounts
+    test: SplitCounts
+
+
+class SplitDirs(_Section):
+    """Directory names of the official partitions inside the dataset root."""
+
+    train: str = Field(pattern=_NAME)
+    test: str = Field(pattern=_NAME)
+
+
+class DatasetConfig(_Section):
+    """Official dataset identity, layout expectations and acquisition limits."""
+
+    name: str = Field(pattern=_NAME)
+    kaggle_ref: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    source_url: str = Field(
+        pattern=r"^https://www\.kaggle\.com/datasets/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    )
+    split_dirs: SplitDirs
+    #: class directory name -> numeric label. Must be exactly {REAL: 0, FAKE: 1}.
+    label_map: dict[str, int]
+    expected_counts: ExpectedCounts
+    expected_image_size: list[int] = Field(min_length=2, max_length=2)
+    allowed_formats: list[_FORMATS] = Field(min_length=1)
+    #: file names tolerated as warnings (OS metadata files), never as images.
+    ignored_names: list[str]
+    required_free_disk_gb: float = Field(gt=0, le=1024)
+    max_uncompressed_gb: float = Field(gt=0, le=1024)
+    max_archive_members: int = Field(ge=1, le=10_000_000)
+
+    @field_validator("label_map")
+    @classmethod
+    def _label_map_fixed(cls, value: dict[str, int]) -> dict[str, int]:
+        if value != {"REAL": 0, "FAKE": 1}:
+            raise ValueError("label_map must be exactly {REAL: 0, FAKE: 1} (approved mapping)")
+        return value
+
+    @field_validator("expected_image_size")
+    @classmethod
+    def _positive_size(cls, value: list[int]) -> list[int]:
+        if any(v < 1 for v in value):
+            raise ValueError("expected_image_size values must be positive")
+        return value
+
+
+class AuditConfig(_Section):
+    """Training-only audit parameters, fixed before results are inspected."""
+
+    #: Perceptual hash (64-bit DCT pHash) Hamming distance at or below which two
+    #: images are *candidate* near-duplicates. Pre-registered; not tuned on results.
+    phash_hamming_threshold: int = Field(ge=0, le=16)
+    preview_pairs: int = Field(ge=0, le=200)
+
+
+class CVConfig(_Section):
+    """Stratified K-fold assignment over the official training split."""
+
+    n_splits: Literal[5]
+    #: Name used for seed derivation; changing it creates a different fold artifact.
+    seed_name: str = Field(pattern=_NAME)
+
+
 class ProjectConfig(_Section):
     """Root configuration object."""
 
-    schema_version: Literal[1]
+    schema_version: Literal[2]
     paths: PathsConfig
     seeds: SeedsConfig
     resources: ResourcesConfig
+    dataset: DatasetConfig
+    audit: AuditConfig
+    cv: CVConfig
     logging: LoggingConfig

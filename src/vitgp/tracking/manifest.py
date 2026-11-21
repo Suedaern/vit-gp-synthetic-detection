@@ -54,6 +54,17 @@ class ErrorInfo(_Model):
     traceback: str | None = None
 
 
+class ExternalArtifactEntry(_Model):
+    """A file produced or used by a run that lives outside the run directory
+    (e.g. a dataset artifact), referenced by project-relative path and digest."""
+
+    name: str
+    relpath: str = Field(description="POSIX path relative to the project root")
+    sha256: str
+    size_bytes: int
+    recorded_at: str
+
+
 class ProcessInfo(_Model):
     """Identity of the process that owns a RUNNING run (used for stale-run detection)."""
 
@@ -80,4 +91,5 @@ class RunManifest(_Model):
     process: ProcessInfo
     metrics: dict[str, float] = Field(default_factory=dict)
     artifacts: list[ArtifactEntry] = Field(default_factory=list)
+    external_artifacts: list[ExternalArtifactEntry] = Field(default_factory=list)
     error: ErrorInfo | None = None
