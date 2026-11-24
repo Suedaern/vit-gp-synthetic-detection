@@ -10,9 +10,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-5 approved; PHASE 6A accepted. Scenario C is **frozen**
-  (`docs/protocol/freeze_manifest_scenario_c_v1.json`); stages S1-S6 are prepared but **not
-  launched**. Each stage needs explicit approval.
+- Current status: PHASES 0-6 complete (220/220 mandatory units; S6 skipped by decision). PHASE 7
+  (final evaluation) authorised: `docs/final_evaluation.md`. PHASE 8 (paper) not approved.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality
@@ -65,6 +64,14 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - `grid_evaluation` outer scores are descriptive only and must never be used for selection.
 - `audit_rows` (population audit) is diagnostic only (enabled in Scenario C); a clean audit is not
   proof of finite outputs, and review flags never delete or alter a result.
+
+### Final evaluation rules (PHASE 7)
+
+- Only `vitgp final train | freeze | evaluate | report`. The test split is opened only by
+  `vitgp.final.evaluate` with purpose `final_evaluation`, after the final-evaluation manifest is
+  frozen and committed; every access is ledgered.
+- The final evaluation runs once; existing predictions block any re-run. Never change models,
+  thresholds or configurations after seeing test results; never select a GP seed on test results.
 
 ### Protocol rules (PHASE 6A)
 

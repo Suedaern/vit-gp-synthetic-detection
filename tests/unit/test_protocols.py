@@ -15,6 +15,7 @@ from vitgp.data.folds import (
 )
 from vitgp.data.index import IndexRecord
 from vitgp.data.protocol_b import exact_overlap_mask, load_protocol_b_mask, write_mask
+from vitgp.data.restricted import read_ledger
 from vitgp.errors import IntegrityError, TestDataAccessError
 
 H = "0" * 64
@@ -111,11 +112,17 @@ def test_protocol_b_mask_definition(tmp_path: Path) -> None:
     assert len(lines) == 4
 
 
-def test_protocol_b_mask_unreadable_before_final_evaluation(tmp_path: Path) -> None:
+def test_protocol_b_mask_readable_only_for_final_evaluation(tmp_path: Path) -> None:
     ledger = tmp_path / "ledger.jsonl"
-    for purpose in ("final_evaluation", "feature_extraction", "model_selection"):
+    for purpose in ("feature_extraction", "model_selection", "training"):
         with pytest.raises(TestDataAccessError, match="not approved"):
             load_protocol_b_mask(
                 tmp_path, "d1", purpose=purpose, ledger=ledger, project_root=tmp_path
             )
     assert not ledger.exists()
+    # PHASE 7: the approved purpose is ledgered before the artifact is verified
+    with pytest.raises(IntegrityError, match="manifest missing"):
+        load_protocol_b_mask(
+            tmp_path, "d1", purpose="final_evaluation", ledger=ledger, project_root=tmp_path
+        )
+    assert [e["purpose"] for e in read_ledger(ledger)] == ["final_evaluation"]

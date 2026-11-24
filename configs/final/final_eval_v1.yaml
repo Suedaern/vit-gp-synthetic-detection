@@ -1,0 +1,23 @@
+# PHASE 7 final evaluation (pre-registered in docs/protocol.md §7 and §10; details in
+# docs/final_evaluation.md). Frozen by docs/protocol/final_eval_manifest_v1.json before any test access.
+name: final_eval_v1
+scenario_manifest_sha256: 74d94355fe508f3f44fc67b4c85284a6027f59655bc3c02a4ddc73179a66500d
+cache_id: 0e18634ac2f81bca
+selection:
+  # same selection procedure as the nested inner loop, applied to the full official training set:
+  # 3 stratified folds over all 100,000 rows, seed derive_seed(master, "final_cv", 3), mean ROC-AUC
+  inner_folds: 3
+  seed_name: final_cv
+model_seed_name: final_model   # derive_seed(master, "final_model", family, "rep", r)
+families:
+  linear_svm: {search: configs/search/linear_svm.yaml, n_jobs: 1, blas_threads: 1, repetitions: [0]}
+  mlp: {search: configs/search/mlp.yaml, n_jobs: 1, blas_threads: 4, repetitions: [0]}
+  rf: {search: configs/search/rf.yaml, n_jobs: 4, blas_threads: 1, repetitions: [0]}
+  gp: {search: configs/search/gp_scenario_c.yaml, n_jobs: 1, blas_threads: 1, repetitions: [0, 1, 2, 3, 4]}
+bootstrap:
+  n_resamples: 2000
+  confidence: 0.95
+  seed_name: final_bootstrap   # Protocol A: derive_seed(master, "final_bootstrap"); B: (..., "B")
+expected_test_rows: 20000
+expected_protocol_b_excluded: 378
+ledger_entries_before: 6

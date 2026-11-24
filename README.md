@@ -15,10 +15,9 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**Main-experiment protocol frozen (Scenario C).** The pre-registered protocol, the exact unit
-matrix and the freeze manifest are in [docs/protocol.md](docs/protocol.md) and `docs/protocol/`.
-Execution stages S1-S6 are prepared but not launched: no main experiment has been run, no test data
-has been used and **no research results exist**.
+**Main experiments complete (220/220 units, Scenario C); PHASE 7 final evaluation in progress.**
+Protocol: [docs/protocol.md](docs/protocol.md); final evaluation: [docs/final_evaluation.md](docs/final_evaluation.md);
+interim findings: [docs/results/research_contribution_note.md](docs/results/research_contribution_note.md).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -28,8 +27,8 @@ has been used and **no research results exist**.
 | 3 | Frozen ViT feature extraction and caching | Approved |
 | 4 | Baselines, cross-validation, metrics, test guard | Approved (main matrix deferred) |
 | 5 | GP, parsimony experiments, complexity analysis | Approved (implementation + pilots) |
-| 6 | Orchestration, profiling, result tracking | 6A accepted; protocol frozen; S1 awaits approval |
-| 7 | Statistical analysis, final test, reports | Not started |
+| 6 | Orchestration, profiling, result tracking | Complete (S1-S5; S6 skipped) |
+| 7 | Statistical analysis, final test, reports | In progress (final evaluation authorised) |
 
 What exists now: typed configuration with deterministic hashing, name-based seed derivation,
 streaming hashing and atomic file writes, structured logging, an environment report, a
@@ -122,6 +121,7 @@ will be raised only after pilot measurements.
 - [Genetic programming](docs/gp.md)
 - [Main-experiment protocol (pre-registration)](docs/protocol.md)
 - [Methodological deviations](docs/deviations.md)
+- [Final evaluation (PHASE 7)](docs/final_evaluation.md)
 - [Setup](docs/setup.md)
 
 ## Methodological commitments

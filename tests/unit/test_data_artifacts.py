@@ -199,15 +199,16 @@ def test_approved_purpose_is_logged(tmp_path: Path) -> None:
 
 
 def test_purpose_policy() -> None:
-    """Approved purposes per resource (PHASE 3). Model development is never a purpose."""
+    """Approved purposes per resource (PHASE 3 + PHASE 7). Model development is never a purpose."""
     assert set(RESOURCE_PURPOSES) == {"test_index", "test_embeddings", "protocol_b_mask"}
     assert set(RESOURCE_PURPOSES["test_index"]) == {
         "cross_split_integrity",
         "feature_extraction",
         "protocol_b_exclusion_mask",
+        "final_evaluation",
     }
-    assert set(RESOURCE_PURPOSES["test_embeddings"]) == {"feature_extraction"}
-    assert RESOURCE_PURPOSES["protocol_b_mask"] == {}  # readable only from final evaluation
+    assert set(RESOURCE_PURPOSES["test_embeddings"]) == {"feature_extraction", "final_evaluation"}
+    assert set(RESOURCE_PURPOSES["protocol_b_mask"]) == {"final_evaluation"}  # PHASE 7 only
     forbidden = ("train", "tun", "select", "fit", "scal", "pca", "search", "metric")
     for purposes in RESOURCE_PURPOSES.values():
         for purpose in purposes:
@@ -241,7 +242,27 @@ def test_only_guarded_code_reads_restricted_resources() -> None:
     """Source scan: every restricted access uses a literal, approved purpose."""
     sources = {p.relative_to(SRC).as_posix(): p.read_text("utf-8") for p in SRC.rglob("*.py")}
     users = sorted(name for name, text in sources.items() if "load_test_index(" in text)
-    assert users == ["data/commands.py", "data/restricted.py", "features/commands.py"]
+    assert users == [
+        "data/commands.py",
+        "data/restricted.py",
+        "features/commands.py",
+        "final/evaluate.py",
+    ]
+    # PHASE 7: the final evaluation uses exactly one constant purpose for every resource.
+    from vitgp.final.freeze import PURPOSE
+
+    assert PURPOSE == "final_evaluation"
+    final_src = sources["final/evaluate.py"]
+    for loader in ("load_test_index", "load_test_embeddings", "load_protocol_b_mask"):
+        calls = _calls(final_src, loader)
+        assert calls, loader
+        assert all("purpose=PURPOSE" in call for call in calls), loader
+    others = [
+        n
+        for n, t in sources.items()
+        if "final_evaluation" in t and not n.startswith(("final/", "data/restricted.py"))
+    ]
+    assert others == []
     for name in ("data/commands.py", "features/commands.py"):
         for call in _calls(sources[name], "load_test_index"):
             purpose = re.search(r'purpose="([a-z_]+)"', call)

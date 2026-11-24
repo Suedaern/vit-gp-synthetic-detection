@@ -343,7 +343,7 @@ def test_train_test_cache_isolation(dataset, tmp_path: Path) -> None:
             dim=DIM,
         )
     ledger = tmp_path / "ledger.jsonl"
-    for purpose in ("training", "final_evaluation", "pca"):
+    for purpose in ("training", "model_selection", "pca"):
         with pytest.raises(TestDataAccessError, match="not approved"):
             fc.load_test_embeddings(
                 final_dir, "d1", purpose=purpose, ledger=ledger, project_root=tmp_path

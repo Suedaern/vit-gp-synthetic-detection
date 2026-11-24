@@ -32,11 +32,15 @@ RESOURCE_PURPOSES: dict[str, dict[str, str]] = {
         "cross_split_integrity": "PHASE 2 predefined, count-only train/test overlap check",
         "feature_extraction": "PHASE 3 deterministic frozen-ViT feature extraction (approved)",
         "protocol_b_exclusion_mask": "PHASE 3 predefined exact-overlap exclusion mask (approved)",
+        "final_evaluation": "PHASE 7 frozen final evaluation: test labels and ids (approved)",
     },
     "test_embeddings": {
         "feature_extraction": "PHASE 3 test cache integrity validation (approved)",
+        "final_evaluation": "PHASE 7 frozen final evaluation: inference only (approved)",
     },
-    "protocol_b_mask": {},  # final evaluation only (PHASE 7, not yet approved)
+    "protocol_b_mask": {
+        "final_evaluation": "PHASE 7 frozen Protocol B sensitivity re-scoring (approved)",
+    },
 }
 
 #: Backwards-compatible view of the test-index purposes.
