@@ -1,0 +1,218 @@
+{
+  "authorised_purposes": {
+    "protocol_b_mask": "final_evaluation",
+    "test_embeddings": "final_evaluation",
+    "test_index": "final_evaluation"
+  },
+  "bootstrap": {
+    "confidence": 0.95,
+    "n_resamples": 2000,
+    "seed_name": "final_bootstrap"
+  },
+  "code": {
+    "src/vitgp/data/protocol_b.py": "34c12683a02be78ceae81fdac36e717fa42748082ef7508e707be598ca067f1b",
+    "src/vitgp/data/restricted.py": "1fb95dc30eaf1173bb8e918862f5731d339c9553a9130ba7dc8368cb4982429c",
+    "src/vitgp/evaluation/metrics.py": "ac640624d52ce73405c5b50c9863563070fc0298c2583c574a01c6b5129e9f0a",
+    "src/vitgp/evaluation/models.py": "0329135584d4fa88bf9c7515304f3f491f891fd28aee1da50e472ffa357e2835",
+    "src/vitgp/evaluation/nested.py": "7955cd2dd5b3735d196fa3a7edf2ed422d20a56f4a41b02377516915570038e6",
+    "src/vitgp/evaluation/search.py": "15d602a15bcbd5a14b1e61e4ccede5dae0ac71d6f1d11d7a4d1b27994d500fd9",
+    "src/vitgp/evaluation/splits.py": "c0080266296b4aa5a0a684938c6cb46acf5e0db917635d599b662a5da2fb9466",
+    "src/vitgp/features/cache.py": "7bf3b34a5c5740a9ab8cf24178f2463bce0c5bd532262e79cdcddf2db9046454",
+    "src/vitgp/final/__init__.py": "2c704fb1650a6fe6cf4572aca903606bec584ec4e4be0ee93deac8d5c40f7c9a",
+    "src/vitgp/final/commands.py": "77d05ca44ecf32983204d0bce2957e6867cd7a2543865e66cd372dc2ce013937",
+    "src/vitgp/final/config.py": "ecdd541310dee6945daed4bbb69abadf9f6f9f9189d932ff946cc70db3b763a9",
+    "src/vitgp/final/evaluate.py": "cebf53c75380187ced852cfa93e19a0307c8611812f93ba78b38e0a77d8145e3",
+    "src/vitgp/final/freeze.py": "b205c58bd70f2bf57aa68f7054b0d41565da3521ff7bfbf277a0916afe009107",
+    "src/vitgp/final/stats.py": "2e4056e6c06b848dfb9300f12b15479a3f01c50a893b98f80a48d66dbda81576",
+    "src/vitgp/final/train.py": "374268726c2e20c44f0890002635478cc1fc9b5605abdec2334e6a9bd558fcc1",
+    "src/vitgp/gp/estimator.py": "f1d03e9c5e46853511aa60cd85263ddf1a42a68dadcc2a934ebdba4603e9efa7"
+  },
+  "config_file": "configs/final/final_eval_v1.yaml",
+  "definitions": {
+    "bootstrap": "stratified percentile bootstrap over test images (class counts preserved), identical resample indices for all models within a protocol; paired differences GP(mean over seeds) - baseline; two-sided bootstrap p-values Holm-adjusted over the three baselines (exploratory). Test-sample uncertainty only; training-seed variability reported separately.",
+    "failure_policy": "training: FAILED_NONFINITE -> one controlled retry with the same seed, then recorded as a failed seed (never substituted). Evaluation: a non-finite score fails closed and stops; any error after test access stops with all artifacts preserved; the evaluation is never re-run silently (an existing predictions directory blocks re-running).",
+    "gp_seed_policy": "GP: the selected configuration refitted with repetitions 0-4; every seed is evaluated and reported; aggregate = mean (and SD) over seeds of each metric; no best-seed selection, no ensemble. Baselines: repetition 0.",
+    "metrics": "vitgp.evaluation.metrics.binary_metrics: ROC-AUC on the continuous score; F1, accuracy, precision, recall, balanced accuracy and confusion matrix on predicted labels; positive class = FAKE (label 1)",
+    "predictions": "predictions/<family>__r<rep>.csv with columns image_id,label,score,pred,protocol_b_excluded; SHA-256 of every file recorded in results.json",
+    "protocol_b": "the same locked predictions re-scored after removing the test images flagged by the pre-computed exact-overlap mask (expected 378); no retraining",
+    "scores_and_thresholds": "score = predict_proba[:, 1] (MLP, RF, GP: sigmoid of the program output) or decision_function (LinearSVC); label = estimator.predict (probability argmax, i.e. threshold 0.5; LinearSVC decision > 0). No threshold is tuned."
+  },
+  "expected": {
+    "protocol_b_excluded": 378,
+    "test_rows": 20000
+  },
+  "files": {
+    "configs/final/final_eval_v1.yaml": "f42ce6c76597fc24cd11eb6ea86bca951718be4babd3c4a4112d29ff7615705b",
+    "configs/search/gp_scenario_c.yaml": "fef9c76a4314c7230cab9d9ba35c46c05580e00c10951a0f38eba465609eb5c4",
+    "configs/search/linear_svm.yaml": "57a7d4a1f5463ba6e2ed4fe5e8e6722ede21b8dd045ad3ab6a7d013a99e5ea22",
+    "configs/search/mlp.yaml": "eec81acdff08996d4a6837aff8784077cb0cb893ad1fa063d00509cc5fabd28f",
+    "configs/search/rf.yaml": "6ca4f2d46e362f3619735f56aac84df3ad9ac2d584d3800353d99cbcd072f28a"
+  },
+  "frozen_at": "2026-11-24T10:05:42+00:00",
+  "git_commit": "dcf906783a8f1b4148cc989fb10b1bc3996d5698",
+  "ledger_before": {
+    "entries": 6,
+    "sha256": "95f0e4ccde5c1b10f12d4882544bef31de9d4cf16aa329e217a51bf80294b55c"
+  },
+  "models": {
+    "gp__r0": {
+      "family": "gp",
+      "meta_file": "artifacts/final/final_eval_v1/models/gp__r0.json",
+      "meta_sha256": "fa81f14ee4b36e75458f314f9c92fee2609f31f37bd1cf9fc90c2f3bba0ef1da",
+      "model_file": "artifacts/final/final_eval_v1/models/gp__r0.pkl",
+      "model_sha256": "49ec53d0ed0323b91c89fd4772bb7eb5f8c557e513d08742a52f72e1e026a30b",
+      "repetition": 0,
+      "seed": 3848013445
+    },
+    "gp__r1": {
+      "family": "gp",
+      "meta_file": "artifacts/final/final_eval_v1/models/gp__r1.json",
+      "meta_sha256": "aeb9d6c12f286e9eb905ba1e0a52515eea65ebf79623b59b46567aae18094f90",
+      "model_file": "artifacts/final/final_eval_v1/models/gp__r1.pkl",
+      "model_sha256": "f48ff8437057acec31cc3fdd7f93584af3191597bce9b7e37fa36baf6617a929",
+      "repetition": 1,
+      "seed": 2961530130
+    },
+    "gp__r2": {
+      "family": "gp",
+      "meta_file": "artifacts/final/final_eval_v1/models/gp__r2.json",
+      "meta_sha256": "83e0cd4ea43e683eba7e0790c15e0001abac18c499cc17f93a3eaefd9c5e7fe2",
+      "model_file": "artifacts/final/final_eval_v1/models/gp__r2.pkl",
+      "model_sha256": "21c45b3bb3bd35933cd9a86490742ecb79573a585f76949c0d9a343706e66d58",
+      "repetition": 2,
+      "seed": 4195444240
+    },
+    "gp__r3": {
+      "family": "gp",
+      "meta_file": "artifacts/final/final_eval_v1/models/gp__r3.json",
+      "meta_sha256": "f54af7e60d592d4ba1ae16ca2eae3700eaaac977de1cce833a2f25039ae9cc4a",
+      "model_file": "artifacts/final/final_eval_v1/models/gp__r3.pkl",
+      "model_sha256": "b595ea71045d6bc88e9b9988386491e703e66d5f749be794c21bf1d22c63c1d0",
+      "repetition": 3,
+      "seed": 3573572238
+    },
+    "gp__r4": {
+      "family": "gp",
+      "meta_file": "artifacts/final/final_eval_v1/models/gp__r4.json",
+      "meta_sha256": "650c1a3cd52e019a9da897223b6225a35c48bb7084aa46428e87347add6117de",
+      "model_file": "artifacts/final/final_eval_v1/models/gp__r4.pkl",
+      "model_sha256": "f1d198c86b1dcecc333029a712542d6bef6ab6228b7569e23443ebc261eff51e",
+      "repetition": 4,
+      "seed": 2027942608
+    },
+    "linear_svm__r0": {
+      "family": "linear_svm",
+      "meta_file": "artifacts/final/final_eval_v1/models/linear_svm__r0.json",
+      "meta_sha256": "801d39b9d6c41c6b6b51bc3abab6785046f9e1813a19573076b16db3b04047e2",
+      "model_file": "artifacts/final/final_eval_v1/models/linear_svm__r0.pkl",
+      "model_sha256": "e73a8d12f5619ca122b6d749d995098530d20fb1e5b658fbfe44e7e989553387",
+      "repetition": 0,
+      "seed": 1967439568
+    },
+    "mlp__r0": {
+      "family": "mlp",
+      "meta_file": "artifacts/final/final_eval_v1/models/mlp__r0.json",
+      "meta_sha256": "19bc697519ba781b814f8d1049bcf58175435284955e1a161c78543a69ea932c",
+      "model_file": "artifacts/final/final_eval_v1/models/mlp__r0.pkl",
+      "model_sha256": "f00547c5b77d88465a6bcf8d4a30a2f0a08fbce427276b009d6e3f450aaba8ca",
+      "repetition": 0,
+      "seed": 1417868728
+    },
+    "rf__r0": {
+      "family": "rf",
+      "meta_file": "artifacts/final/final_eval_v1/models/rf__r0.json",
+      "meta_sha256": "f6cf686115252701dba0e3ee5b71dbdf545db9d7b7801653b57d21e3200c6d14",
+      "model_file": "artifacts/final/final_eval_v1/models/rf__r0.pkl",
+      "model_sha256": "53416f236347c7b8d1a44b4f085e38622a532f4bfca0f5a6bfbca3acb0bf80d0",
+      "repetition": 0,
+      "seed": 3334758588
+    }
+  },
+  "name": "final_eval_v1",
+  "output_dir": "artifacts/final/final_eval_v1",
+  "packages": {
+    "gplearn": "0.4.3",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1"
+  },
+  "python": "3.12.3",
+  "scenario_manifest_sha256": "74d94355fe508f3f44fc67b4c85284a6027f59655bc3c02a4ddc73179a66500d",
+  "schema_version": 1,
+  "seeds": {
+    "bootstrap_seed_A": 1586092210,
+    "bootstrap_seed_B": 355354210,
+    "master_seed": 20261121,
+    "model_seeds": {
+      "gp__r0": 3848013445,
+      "gp__r1": 2961530130,
+      "gp__r2": 4195444240,
+      "gp__r3": 3573572238,
+      "gp__r4": 2027942608,
+      "linear_svm__r0": 1967439568,
+      "mlp__r0": 1417868728,
+      "rf__r0": 3334758588
+    },
+    "selection_split_seed": 2850139287
+  },
+  "selections": {
+    "gp": {
+      "file": "artifacts/final/final_eval_v1/selection/gp.json",
+      "selected_candidate": 0,
+      "selected_params": {
+        "audit_rows": 1000,
+        "generations": 30,
+        "init_depth": [
+          2,
+          6
+        ],
+        "input_scale": 0.1,
+        "parsimony_coefficient": 0.0,
+        "population_size": 500,
+        "standardize": true,
+        "tournament_size": 3
+      },
+      "sha256": "c7d34f1472d545b95ebe85abd8a77ffc81a1224c866aa629f97ef9da2b6c7c21"
+    },
+    "linear_svm": {
+      "file": "artifacts/final/final_eval_v1/selection/linear_svm.json",
+      "selected_candidate": 0,
+      "selected_params": {
+        "C": 0.001,
+        "max_iter": 5000,
+        "tol": 0.0001
+      },
+      "sha256": "2b3def4660ab10da2aaf05877a97e2f013b0d9b57b0231108821013fcad6c23b"
+    },
+    "mlp": {
+      "file": "artifacts/final/final_eval_v1/selection/mlp.json",
+      "selected_candidate": 2,
+      "selected_params": {
+        "activation": "relu",
+        "alpha": 1e-05,
+        "batch_size": 256,
+        "early_stopping": true,
+        "hidden_layer_sizes": [
+          512
+        ],
+        "learning_rate_init": 0.001,
+        "max_iter": 200,
+        "n_iter_no_change": 10,
+        "validation_fraction": 0.1
+      },
+      "sha256": "dc912ccc2b7c1e88f5166c26be3f3fecaea0c5c89b9b0871bde45ea3ee2acb1a"
+    },
+    "rf": {
+      "file": "artifacts/final/final_eval_v1/selection/rf.json",
+      "selected_candidate": 0,
+      "selected_params": {
+        "max_depth": null,
+        "max_features": "sqrt",
+        "min_samples_leaf": 1,
+        "n_estimators": 300
+      },
+      "sha256": "f0d28c0fb8db9895b45a58c162a9d521398c1cbca18c9a89933d204a69c84f5e"
+    }
+  },
+  "training_failures": {}
+}
