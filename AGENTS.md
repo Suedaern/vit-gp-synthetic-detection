@@ -70,6 +70,8 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Only `vitgp final train | freeze | evaluate | report`. The test split is opened only by
   `vitgp.final.evaluate` with purpose `final_evaluation`, after the final-evaluation manifest is
   frozen and committed; every access is ledgered.
+- Files listed in the Scenario C freeze manifest (incl. `docs/deviations.md`, `docs/protocol.md`) are
+  never edited; PHASE 7 clarifications live in `docs/final_evaluation.md`.
 - The final evaluation runs once; existing predictions block any re-run. Never change models,
   thresholds or configurations after seeing test results; never select a GP seed on test results.
 

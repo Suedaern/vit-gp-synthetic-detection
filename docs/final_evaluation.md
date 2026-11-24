@@ -76,7 +76,9 @@ The original Scenario C freeze (`docs/protocol/freeze_manifest_scenario_c_v1.jso
 ## Clarifications of `docs/protocol.md` §7 (recorded before test access)
 
 `docs/protocol.md` §7 did not fix the following details. They were fixed in the final
-configuration and manifest before any test access (deviation D-7): baselines use one final seed
+configuration and manifest before any test access. They are recorded here as clarification D-7
+and not in `docs/deviations.md`, because that file belongs to the Scenario C freeze and must stay
+unchanged. Baselines use one final seed
 (r = 0, as in the primary nested estimate); the selection candidates share the r = 0 model seed;
 Protocol B gets its own bootstrap seed; bootstrap intervals are computed for ROC-AUC, accuracy,
 F1 and balanced accuracy.
