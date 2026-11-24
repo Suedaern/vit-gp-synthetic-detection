@@ -1,133 +1,137 @@
-# Research contribution note (after S5; for the IEEE paper)
+# Final evidence summary (PHASE 7; for the IEEE paper)
 
-Status: written after all mandatory stages S1-S5 of the frozen Scenario C protocol
-(`docs/protocol.md`, freeze manifest SHA-256 `74d94355…`). Training data only; the official test
-set is locked. Every number is computed from stored, hash-verified units in
-`artifacts/experiments/`: `main_protocol_A_v1-ed118dc98e`, `main_protocol_C_v1-57e5c4258c`,
-`main_gp_scenarioC_A_v1-907bcb6eb8`, `sweep_gp_scenarioC_A_v1-9f1b9a71f6`,
-`seed_study_gp_scenarioC_A_v1-e02685a484`, `seed_study_baselines_A_v1-ff94b4e78a`,
-`main_gp_scenarioC_C_v1-5c6fd57819`, `seed_study_gp_scenarioC_C_v1-797cfd1598`. Cross-validation
-estimates are not final test results. Nothing here claims novelty with respect to the literature;
-that requires a separate literature comparison. Labels: **[pre-registered]** = analysis defined in
-`docs/protocol.md` §10; **[exploratory]** = added after the freeze, descriptive only.
+Scope: the frozen Scenario C protocol (`docs/protocol.md`, freeze SHA-256 `74d94355…`, 220/220 units)
+and the single frozen final evaluation (`docs/final_evaluation.md`, final manifest SHA-256 `a970c124…`,
+commit `b621d49`). Every number below is computed from stored, hash-verified artifacts. Differences
+are computed from unrounded stored metrics and rounded only for display. Publication tables and
+figures (CSV, PNG, PDF) are in `artifacts/final/final_eval_v1/publication/` (`vitgp final report`).
+Labels: **[pre-registered]** analyses defined in `docs/protocol.md` §10; **[exploratory]** analyses
+added afterwards. No claim of novelty relative to the literature is made; that requires a separate
+literature comparison.
 
 ## RQ1: Predictive performance
 
-**[pre-registered]** Nested 5×3 CV, Protocol A, outer-fold ROC-AUC (mean ± SD over 5 folds):
+**[pre-registered] Official test set, Protocol A** (20,000 images; models refitted on all 100,000
+training images after training-only selection; 95 % stratified bootstrap CIs over test images):
 
-| Model | ROC-AUC | Accuracy | F1 |
-|---|---|---|---|
-| MLP | 0.9969 ± 0.0003 | 0.9742 | 0.9742 |
-| LinearSVC | 0.9898 ± 0.0007 | 0.9520 | 0.9521 |
-| RF | 0.9746 ± 0.0007 | 0.9172 | 0.9166 |
-| GP (pop 500, 30 gen) | 0.8229 ± 0.0234 | 0.7450 | 0.7477 |
+| Model (selected configuration) | ROC-AUC [95 % CI] | Accuracy | F1 | Precision | Recall | Balanced acc. |
+|---|---|---|---|---|---|---|
+| MLP (512, α = 1e-5, lr 1e-3) | 0.9967 [0.9961, 0.9971] | 0.9739 | 0.9740 | 0.9728 | 0.9752 | 0.9739 |
+| LinearSVC (C = 0.001) | 0.9904 [0.9892, 0.9913] | 0.9523 | 0.9523 | 0.9530 | 0.9515 | 0.9523 |
+| RF (300 trees, sqrt, leaf 1) | 0.9766 [0.9749, 0.9782] | 0.9214 | 0.9210 | 0.9267 | 0.9153 | 0.9214 |
+| GP (c = 0), mean of 5 seeds | 0.8266 [0.8224, 0.8305] | 0.7500 | 0.7518 | 0.7463 | 0.7574 | 0.7500 |
+| GP seeds r0-r4 | 0.8542, 0.7962, 0.8358, 0.8343, 0.8123 | 0.720-0.776 | | | | |
 
-Matched outer folds (same partitions): GP is below every baseline in 5/5 folds. Mean difference in
-ROC-AUC: −0.152 vs RF, −0.167 vs LinearSVC, −0.174 vs MLP. The Nadeau-Bengio corrected 95 % intervals
-(exploratory, approximate with five correlated folds) exclude 0: [−0.194, −0.109],
-[−0.210, −0.124], [−0.218, −0.131]. Secondary fold-0-excluded means: GP 0.8277; the baselines change
-by at most +0.0003. Excluding fold 0 does not remove pilot-induced bias.
+The SD over the five GP seeds is 0.0225 ROC-AUC (training-seed variability; it is not part of the
+bootstrap CIs, which reflect test-sample uncertainty only). Paired bootstrap differences on identical
+resamples, GP (seed mean) − baseline: −0.150 [−0.153, −0.147] vs RF, −0.164 [−0.168, −0.160] vs
+LinearSVC, −0.170 [−0.174, −0.166] vs MLP. The Holm-adjusted bootstrap p-values are < 0.001
+(none of the 2,000 resamples crossed 0); they are exploratory and conditional on the five trained GP
+models.
 
-Interpretation: at this laptop-scale budget, evolved symbolic classifiers are not competitive in
-ranking performance with conventional classifiers on frozen ViT-B/16 CLS embeddings. This is a
-negative result for the evaluated configuration, not for GP in general. The fitness curves had not
-plateaued by generation 30 (best raw log loss still decreasing in every fold), so the gap is in part a
-budget gap.
+**[pre-registered] Nested CV** (Protocol A, 5×3): MLP 0.9969 ± 0.0003, LinearSVC 0.9898 ± 0.0007,
+RF 0.9746 ± 0.0007, GP 0.8229 ± 0.0234. GP is below each baseline in 5/5 matched folds, under both
+Protocol A and Protocol C. The exploratory Nadeau-Bengio intervals exclude 0, with Holm-adjusted
+p ≤ 0.0012. The test results agree closely with the CV estimates for every family.
+
+Answer: at the evaluated budget (population 500, 30 generations), evolved symbolic classifiers on
+frozen ViT-B/16 CLS embeddings are far less accurate (ROC-AUC ≈ 0.83) than conventional classifiers
+(0.977-0.997). This is a negative result for this configuration. Limited GP optimisation is a
+plausible but unproven explanation: training fitness was still improving at generation 30.
 
 ## RQ2: Accuracy-complexity trade-off
 
-**[pre-registered]** Parsimony sweep (each coefficient × 5 outer folds × 5 seeds; descriptive, never
-used for selection; seeds averaged within folds before summarising):
+**[pre-registered]** Parsimony sweep (Protocol A; each c × 5 folds × 5 seeds; descriptive; seeds are
+averaged within folds):
 
-| c | ROC-AUC (fold means) | Median nodes [IQR] | Median depth | Median distinct features |
+| c | ROC-AUC (fold means) | Median nodes [IQR] | Median depth | Median features |
 |---|---|---|---|---|
 | 0 | 0.8240 ± 0.0087 | 133 [117, 148] | 23 | 26 |
 | 1e-4 | 0.8231 ± 0.0118 | 123 [104, 136] | 21 | 25 |
 | 1e-3 | 0.8097 ± 0.0159 | 80 [73, 92] | 16 | 14 |
 | 3e-3 | 0.7385 ± 0.0127 | 27 [21, 37] | 10 | 5 |
 
-The trade-off is monotone and all four coefficient summaries are Pareto non-dominated. Going from
-c = 0 to 1e-4 costs ≈ 0.001 ROC-AUC for ≈ 8 % smaller programs; 1e-3 costs ≈ 0.014 for ≈ 40 % smaller
-programs; 3e-3 costs ≈ 0.086 for ≈ 80 % smaller programs. Nested selection chose c = 0 (2 folds) or
-1e-4 (3 folds).
+The trade-off is monotone and all four coefficient summaries are Pareto non-dominated. Final
+training-only selection chose c = 0 (inner ROC-AUC 0.849, 0.844, 0.828 and 0.766 for c = 0, 1e-4,
+1e-3, 3e-3).
 
-**[exploratory] Program structure** (saved expressions; exact symbolic reduction under gplearn
-semantics: add/sub/neg, and multiplication or division by constants, are linear; abs/mul/div of
-non-constant terms are not). Exactly linear programs, by coefficient (sweep, 25 programs each):
-13/25 at c = 0, 20/25 at 1e-4, 24/25 at 1e-3, 25/25 at 3e-3. All linear programs have **integer**
-coefficients (median |coefficient| 2, maximum 7-9), use no constants and leave no features cancelled
-(median 0). Effective features per linear program: median 25, 24, 14.5 and 5. The remaining
-programs contain rare non-linear subterms (mul/abs/div are ≤ 2.2 % of operators). The same holds for
-the selected configurations: 3/5 (nested A) and 13/25 (Protocol C) are exactly linear. Under the
-approved function set and settings, GP therefore mostly discovers sparse, integer-weighted *linear*
-rules over the embedding, and parsimony pressure makes this exact. By contrast, an unrestricted
-dense linear model on all 768 coordinates (LinearSVC) reaches 0.990. This suggests, as a hypothesis
-rather than a demonstrated cause, that the gap relates more to sparsity, integer-coefficient
-restriction and search budget than to missing non-linearity. Feature reuse: feature sets of
-different seeds on the same fold barely overlap (mean pairwise Jaccard 0.036-0.051). Programs use
-350, 322, 185 and 57 distinct coordinates in total (c = 0 → 3e-3). A few coordinates recur often
-(e.g. 24 and 28 in 8-9 of 25 programs), so many different sparse rules reach similar performance.
-Recurrence is descriptive and carries no semantic meaning.
+**[exploratory] Program structure** (100 sweep programs plus 25 Protocol C programs; deterministic
+duplicates excluded; exact symbolic reduction under gplearn's protected-operator semantics):
 
-Size measures are reported per family and are not equivalent: GP 102-242 nodes (nested programs);
-LinearSVC 769 coefficients; MLP 197,121-394,241 parameters; RF ≈ 3.48 M tree nodes (≈ 266 MiB).
-The symbolic rules are *inspectable* functions of learned embedding coordinates. They do not explain
-the ViT's internal representation, and they make no causal or semantic claim about image content.
+| c | add / sub / neg / abs / mul / div share | Programs with mul/abs/div | Exactly linear | Effective features (median) | Distinct coordinates | Seed Jaccard |
+|---|---|---|---|---|---|---|
+| 0 | 63.2 / 26.3 / 8.8 / 0.4 / 1.2 / 0.05 % | 12/25 | 13/25 | 25 | 350 | 0.036 |
+| 1e-4 | 62.5 / 27.4 / 8.9 / 0.2 / 1.0 / 0 % | 5/25 | 20/25 | 24 | 322 | 0.043 |
+| 1e-3 | 67.6 / 25.5 / 6.8 / 0 / 0.1 / 0 % | 1/25 | 24/25 | 14.5 | 185 | 0.047 |
+| 3e-3 | 74.6 / 24.8 / 0.6 / 0 / 0 / 0 % | 0/25 | 25/25 | 5 | 57 | 0.051 |
+
+- All exactly linear programs have **integer** coefficients (|coefficient| 1-9, median 2-3), and one
+  constant appears across all programs. Of the final GP models (c = 0), 2/5 are exactly linear.
+- Linearity refers to the *score expression*. The classifier outputs sigmoid(score), so a linear score
+  gives a linear decision boundary but a non-linear probability.
+- Feature sets of different seeds on the same fold barely overlap (Jaccard ≈ 0.04-0.05). Many
+  different sparse rules reach similar performance; a few coordinates recur (e.g. 24 and 28).
+  Embedding coordinates are not claimed to correspond to visual concepts.
+- Operator frequencies describe the evolved programs; they do not establish why GP produces them.
+  A plausible but unproven reading is that the gap to a dense linear model (LinearSVC, 0.990) relates
+  to sparsity, integer-coefficient restriction and search budget.
 
 ## RQ3: Evolutionary stability
 
-**[pre-registered]** Five training seeds of each fold's selected configuration (rep 0 = nested refit,
-reps 1-4 = seed study; GP reps 1-4 reused from identical, field-by-field verified sweep fits, 20/20).
-Seeds within a fold are not independent datasets:
+**[pre-registered]** Five training seeds of each fold's selected configuration (seeds are not
+independent datasets):
 
-| Model | Mean within-fold seed SD | Between-fold SD of seed means | Worst-best range within a fold |
+| Model | Within-fold seed SD | Between-fold SD of seed means | Largest within-fold range |
 |---|---|---|---|
-| GP | 0.0184 (max 0.0292) | 0.0107 | up to 0.071 |
-| MLP | 0.0004 | 0.0002 | ≤ 0.0013 |
-| RF | 0.0001 | 0.0007 | ≤ 0.0004 |
+| GP, Protocol A | 0.0184 | 0.0107 | 0.071 |
+| GP, Protocol C | 0.0169 | 0.0079 | 0.058 |
+| MLP, Protocol A | 0.0004 | 0.0002 | 0.0013 |
+| RF, Protocol A | 0.0001 | 0.0007 | 0.0004 |
 
-GP outcomes depend strongly on the random seed: seed variability exceeds fold-to-fold variability, so
-a single-seed GP estimate carries substantial seed uncertainty, and program size also varies by seed
-(e.g. 96-211 nodes within one fold). MLP and RF are practically seed-insensitive. Limitation: seeds
-are conditional on the repetition-0 selection; variability of the selection itself is not estimated
-(deviation D-4).
+GP outcomes and program sizes depend strongly on the seed: within-fold seed SD exceeds the between-fold
+SD, and the five final test seeds span 0.796-0.854 ROC-AUC. MLP and RF are practically
+seed-insensitive. Selection variability across seeds is not estimated (D-4).
 
 ## RQ4: Exact-duplicate sensitivity
 
-**[pre-registered]** Protocol C uses group-aware outer and inner folds in which the 920 exact
-pixel-duplicate groups (1,840 images, 1.8 % of training) never cross a boundary (verified
-independently for all outer and inner splits). Folds differ between protocols, so only fold-mean
-differences are compared and folds are not paired.
+**[pre-registered] CV, Protocol A vs C** (fold means; folds differ and are not paired; Protocol C keeps
+the 920 exact pixel-duplicate training groups within single folds, verified for all outer and inner
+splits):
 
-| Model | ROC-AUC A → C (C−A) | Accuracy C−A | F1 C−A | Fold SD of ROC-AUC A → C |
-|---|---|---|---|---|
-| LinearSVC | 0.9898 → 0.9899 (+0.0001) | −0.0003 | −0.0003 | 0.0007 → 0.0008 |
-| MLP | 0.9969 → 0.9968 (−0.0001) | −0.0003 | −0.0003 | 0.0003 → 0.0004 |
-| RF | 0.9746 → 0.9741 (−0.0006) | −0.0018 | −0.0019 | 0.0007 → 0.0016 |
-| GP (nested, seed 0) | 0.8229 → 0.8201 (−0.0027) | −0.0002 | −0.0007 | 0.0234 → 0.0155 |
-| GP (5 seeds per fold) | 0.8250 → 0.8257 (+0.0007) | | | 0.0107 → 0.0079 |
+| Model | ROC-AUC C − A | Accuracy C − A | F1 C − A |
+|---|---|---|---|
+| LinearSVC | +0.0001 | −0.0003 | −0.0003 |
+| MLP | −0.0001 | −0.0003 | −0.0003 |
+| RF | −0.0006 | −0.0018 | −0.0019 |
+| GP, nested (seed 0) | −0.0027 | −0.0002 | −0.0007 |
+| GP, 5 seeds per fold | +0.0007 | | |
 
-GP Protocol C nested estimate: 0.8201 ± 0.0155 (folds 1-4: 0.8225); within-fold seed SD 0.0169,
-between-fold SD 0.0079, consistent with Protocol A. Selected coefficients: c = 1e-4 (3 folds),
-c = 0 (2 folds).
+Among the baselines, RF shows the largest observed ROC-AUC decrease. The single-seed GP comparison
+has a larger absolute ROC-AUC difference, and the five-seed GP comparison reverses its direction. All
+differences are of the order of the fold or seed variability. These descriptive observations
+establish neither a causal effect nor statistical equivalence.
 
-All differences are of the order of the fold standard deviation or smaller. For GP they are far
-smaller than the seed variability, and the sign flips when seeds are averaged. Exact-duplicate-aware
-splitting therefore changes CV estimates only negligibly for all four families. The largest (still
-small) decrease is for RF (**[exploratory]** relative accuracy-error increase +2.1 %). That fits the
-small share of duplicated images; whether deep, unpruned trees benefit more from exact copies is a
-hypothesis, not a demonstrated mechanism.
+**[pre-registered] Official test, Protocol B** (the same locked predictions after removing the 378 test
+images that have exact training counterparts; all 378 are FAKE, so 19,622 images remain: 10,000 REAL
+and 9,622 FAKE). ROC-AUC B − A: LinearSVC −0.0001, MLP −0.0001, RF −0.0009, GP seeds −0.0021 to
++0.0025 (seed mean +0.0001). **[exploratory]** The removed images were almost always classified
+correctly by the baselines (misclassified: RF 0/378, MLP 1/378, LinearSVC 9/378), but not by GP (54-134
+of 378). Removing them changes the class balance, so precision and F1 shift partly for that reason.
+Protocol B is a sensitivity re-scoring of the same predictions on a subset, not an independent test
+set.
 
-Scope: Protocol C controls only *exact* pixel duplicates within the training set. It does not
-address near-duplicates or perceptual and semantic similarity, nor the 378 exact train/test overlaps
-of the official split (Protocol B, final evaluation only). A difference between protocols is not
-proof of leakage, and its absence is not proof that no leakage exists.
+Scope: exact pixel duplicates only. Near-duplicates and perceptual or semantic similarity are not
+controlled, and the absence of a difference does not prove the absence of leakage.
 
 ## Candidate contribution statement (to be checked against the literature)
 
-A fully pre-registered, leakage-aware comparison of evolved symbolic classifiers with conventional
-classifiers on frozen ViT embeddings for synthetic-image detection. It reports, under identical folds
-and seeds: (i) a large, consistent performance gap at a stated compute budget; (ii) a monotone
-accuracy-complexity trade-off in which parsimony drives GP toward sparse integer-weighted linear rules;
-(iii) seed sensitivity of GP that exceeds fold variability, in contrast to near-deterministic MLP/RF;
-and (iv) a negligible effect of exact-duplicate grouping on CV estimates of all four families.
+A pre-registered, leakage-aware comparison of evolved symbolic classifiers with conventional
+classifiers on frozen ViT embeddings for synthetic-image detection. Under identical folds, seeds and a
+single locked test evaluation it reports:
+
+1. a large and consistent performance gap at a stated compute budget;
+2. a monotone accuracy-complexity trade-off in which GP mostly yields sparse integer-weighted linear
+   score expressions, exactly linear in all programs at the strongest parsimony;
+3. GP seed sensitivity that exceeds fold variability, in contrast to near-deterministic MLP/RF;
+4. negligible measured sensitivity of all estimates to exact-duplicate handling, in CV and on the
+   official test overlap.

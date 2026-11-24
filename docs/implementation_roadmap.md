@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
-Status: PHASES 0-5 approved; PHASE 6A accepted (2026-11-21). Scenario C frozen; execution stages
-S1-S6 await explicit approval. Each phase/stage requires explicit approval.
+Status: PHASES 0-7 complete (2026-11-24): 220/220 main units, single frozen final evaluation.
+PHASE 8 (paper) requires explicit approval.
 
 Experiment categories used throughout: **smoke tests → computational feasibility pilots → main
 research experiments** (main matrix frozen after pilots; see `experiment_protocol.md` §0).
@@ -209,6 +209,8 @@ pre-registration `docs/protocol.md`, `docs/deviations.md`.
 3. DECIDED (no remote repository). Former question: whether to create a remote repository so that CI can actually run.
 
 ## Revision history
+
+- 2026-11-24 (PHASE 7): final selection/refit, frozen single test evaluation, Protocol B, publication artifacts.
 
 - 2026-11-21 (PHASE 6A review): corrections (verified seed-study reuse, audit, failure policy), freeze, stages.
 - 2026-11-21 (PHASE 6A): protocol finalization; Scenario C proposed.

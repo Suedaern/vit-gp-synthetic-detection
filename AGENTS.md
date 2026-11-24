@@ -10,8 +10,9 @@ Image Detection: Accuracy–Complexity Trade-offs*. Python package: `vitgp` (`sr
 - Work is organised into PHASES 0–7 (`docs/implementation_roadmap.md`).
 - **Never start the next phase without explicit approval from the project owner.** Finishing a
   phase means stopping and reporting, not continuing.
-- Current status: PHASES 0-6 complete (220/220 mandatory units; S6 skipped by decision). PHASE 7
-  (final evaluation) authorised: `docs/final_evaluation.md`. PHASE 8 (paper) not approved.
+- Current status: PHASES 0-7 complete. Final evaluation done once (ledger 9 entries; final manifest
+  `docs/protocol/final_eval_manifest_final_eval_v1.json`). No further experiments. PHASE 8 (paper)
+  not approved.
 - Each phase ends with a report in **Turkish** covering: files changed, decisions, test, coverage
   and lint results, Git commits, risks, an acceptance checklist, and a PASSED / PARTIAL / BLOCKED status.
 - Do not create modules, stubs or placeholders for future phases. Unimplemented functionality

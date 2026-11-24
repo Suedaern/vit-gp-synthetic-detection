@@ -15,9 +15,9 @@ GP is not assumed to outperform the baselines.
 
 ## Current status
 
-**Main experiments complete (220/220 units, Scenario C); PHASE 7 final evaluation in progress.**
+**Experimental program complete: 220/220 main units (Scenario C) and the single frozen final test evaluation (PHASE 7).**
 Protocol: [docs/protocol.md](docs/protocol.md); final evaluation: [docs/final_evaluation.md](docs/final_evaluation.md);
-interim findings: [docs/results/research_contribution_note.md](docs/results/research_contribution_note.md).
+final evidence summary: [docs/results/research_contribution_note.md](docs/results/research_contribution_note.md).
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -28,7 +28,7 @@ interim findings: [docs/results/research_contribution_note.md](docs/results/rese
 | 4 | Baselines, cross-validation, metrics, test guard | Approved (main matrix deferred) |
 | 5 | GP, parsimony experiments, complexity analysis | Approved (implementation + pilots) |
 | 6 | Orchestration, profiling, result tracking | Complete (S1-S5; S6 skipped) |
-| 7 | Statistical analysis, final test, reports | In progress (final evaluation authorised) |
+| 7 | Statistical analysis, final test, reports | Complete (awaiting PHASE 8 approval) |
 
 What exists now: typed configuration with deterministic hashing, name-based seed derivation,
 streaming hashing and atomic file writes, structured logging, an environment report, a
