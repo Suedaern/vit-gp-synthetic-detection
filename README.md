@@ -19,6 +19,10 @@ GP is not assumed to outperform the baselines.
 Protocol: [docs/protocol.md](docs/protocol.md); final evaluation: [docs/final_evaluation.md](docs/final_evaluation.md);
 final evidence summary: [docs/results/research_contribution_note.md](docs/results/research_contribution_note.md).
 
+Publication figures (Turkish IEEE manuscript) are built only from stored, hash-verified results, without
+training, inference or restricted access: `python -m vitgp figures build | verify | package` writes
+`artifacts/publication_figures_final/` (PDF, PNG, SVG, captions, LaTeX snippets, provenance manifest).
+
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Requirements, architecture, protocol, risks | Approved with decisions |

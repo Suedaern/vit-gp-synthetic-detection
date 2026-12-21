@@ -230,6 +230,10 @@ def build_parser() -> argparse.ArgumentParser:
     from vitgp.final.commands import add_final_parser
 
     add_final_parser(commands, _dispatch_data)
+
+    from vitgp.pubfig.commands import add_figures_parser
+
+    add_figures_parser(commands, _dispatch_data)
     return parser
 
 
