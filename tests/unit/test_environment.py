@@ -128,6 +128,9 @@ def test_broken_torch_install_does_not_crash(monkeypatch) -> None:
 
 
 def test_secrets_never_reported(monkeypatch, tmp_path: Path) -> None:
+    # Isolate from the host: CI sets allow-listed variables such as PYTHONHASHSEED.
+    for name in environment.ENV_VAR_ALLOWLIST:
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("KAGGLE_KEY", "super-secret-value")
     monkeypatch.setenv("KAGGLE_USERNAME", "someone")
     monkeypatch.setenv("HF_TOKEN", "hf_secret")

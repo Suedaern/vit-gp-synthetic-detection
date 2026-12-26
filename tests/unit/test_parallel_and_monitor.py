@@ -43,4 +43,7 @@ def test_resource_monitor_reports_defined_quantities() -> None:
     assert result["wall_time_s"] > 0
     assert result["sampled_peak_total_rss_bytes"] >= result["rss_start_bytes"] > 0
     peak = process_peak_rss_bytes()
-    assert peak is None or peak >= result["rss_start_bytes"]
+    # Linux ru_maxrss is updated lazily (per-thread RSS counters) and can trail the current
+    # psutil RSS by a few pages, so allow a small tolerance instead of a strict >=.
+    tolerance = 4 * 1024 * 1024
+    assert peak is None or peak >= result["rss_start_bytes"] - tolerance
